@@ -1,0 +1,191 @@
+"""Corrida diaria de un portal: altas, bajas, cambios de precio, fichas, fotos e historial."""
+import logging
+from datetime import datetime, timezone
+
+from . import config, fotos
+from .db import DB
+from .http import Cliente
+
+log = logging.getLogger("recolectar")
+
+CAMPOS = ["url", "titulo", "descripcion", "operacion", "tipo", "precio", "moneda", "habitaciones",
+          "banos", "estacionamientos", "m2_construccion", "m2_terreno", "estado", "ciudad", "sector",
+          "direccion", "lat", "lon", "agente", "agente_telefono", "oficina", "caracteristicas",
+          "video_url", "fecha_publicacion", "fecha_modificacion", "datos_crudos"]
+
+
+def ahora():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def dias_desde(iso):
+    if not iso:
+        return 10 ** 6
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).days
+
+
+def guardar_ficha(db, pid, portal, id_portal, f, momento):
+    vals = []
+    for c in CAMPOS:
+        v = f.get(c)
+        if isinstance(v, dict) and "date" in v:  # fechas tipo {"date": "...", "timezone": ...}
+            v = v["date"]
+        if isinstance(v, (dict, list)):
+            v = db.js(v)
+        vals.append(v)
+    sets = ", ".join(f"{c} = excluded.{c}" for c in CAMPOS)
+    db.ejecutar(
+        f"""INSERT INTO propiedades (id, portal, id_portal, {", ".join(CAMPOS)},
+                primera_vez_visto, ultima_vez_visto, activa, ficha_leida)
+            VALUES (?, ?, ?, {", ".join("?" for _ in CAMPOS)}, ?, ?, 1, ?)
+            ON CONFLICT (id) DO UPDATE SET {sets}, ficha_leida = excluded.ficha_leida""",
+        [pid, portal, id_portal, *vals, momento, momento, momento],
+    )
+
+
+def descargar_fotos(db, http, almacen, pid, urls, limite=None):
+    hechas = 0
+    existentes = {r["url_origen"]: r for r in db.filas(
+        "SELECT url_origen, archivo FROM fotos WHERE propiedad_id = ?", (pid,))}
+    pares = [x if isinstance(x, tuple) else (i, x) for i, x in enumerate(urls)]
+    for pos, u in pares:
+        if u in existentes and existentes[u]["archivo"]:
+            continue
+        if limite is not None and hechas >= limite:
+            break
+        if almacen is None:  # sin almacén: se anota la foto como pendiente y se baja otro día
+            info, err = {}, None
+        else:
+            try:
+                info = fotos.procesar(http, almacen, pid, u)
+                err = None
+            except Exception as e:  # una foto rota no debe parar la corrida
+                info, err = {}, str(e)[:300]
+                log.warning("Foto %s: %s", u, err)
+        db.ejecutar(
+            """INSERT INTO fotos (propiedad_id, url_origen, posicion, archivo, ancho, alto, bytes, huella, descargada, error)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (propiedad_id, url_origen) DO UPDATE SET posicion = excluded.posicion,
+                 archivo = excluded.archivo, ancho = excluded.ancho, alto = excluded.alto,
+                 bytes = excluded.bytes, huella = excluded.huella, descargada = excluded.descargada,
+                 error = excluded.error""",
+            (pid, u, pos, info.get("archivo"), info.get("ancho"), info.get("alto"), info.get("bytes"),
+             info.get("huella"), ahora() if info else None, err),
+        )
+        hechas += 1 if info else 0
+    return hechas
+
+
+def correr(portal, db=None, max_fichas=None, sin_fotos=False):
+    db = db or DB()
+    http = Cliente()
+    http_fotos = Cliente(pausa=0.3)  # las fotos vienen de un CDN, se puede ir más rápido
+    almacen = None if sin_fotos else fotos.Almacen()
+    inicio = ahora()
+    hoy = inicio[:10]
+    stats = dict(vistas=0, nuevas=0, bajas=0, fichas=0, fotos=0, errores=0)
+    vistos = set()
+    completa = True
+
+    try:
+        for res in portal.listar(http):
+            if not res["zona_ok"]:
+                continue
+            pid = f"{portal.nombre}:{res['id_portal']}"
+            if pid in vistos:
+                continue
+            vistos.add(pid)
+            stats["vistas"] += 1
+            previa = db.fila("SELECT precio, activa, ficha_leida FROM propiedades WHERE id = ?", (pid,))
+
+            if previa and not previa["activa"]:
+                db.ejecutar("UPDATE propiedades SET activa = 1, fecha_baja = NULL WHERE id = ?", (pid,))
+                db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'reaparecio', NULL)", (pid, inicio))
+            if previa and res.get("precio") and previa["precio"] and abs(res["precio"] - previa["precio"]) > 0.5:
+                db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'cambio_precio', ?)",
+                            (pid, inicio, db.js({"antes": previa["precio"], "ahora": res["precio"]})))
+                db.ejecutar("UPDATE propiedades SET precio = ? WHERE id = ?", (res["precio"], pid))
+
+            necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= config.REFRESCAR_FICHA_DIAS)
+            dias_pub = res.get("dias_publicada")
+            if necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
+                try:
+                    f = portal.ficha(http, res)
+                except Exception as e:
+                    log.exception("Ficha %s", res["url"])
+                    stats["errores"] += 1
+                    f = None
+                if f:
+                    try:
+                        guardar_ficha(db, pid, portal.nombre, res["id_portal"], f, inicio)
+                    except Exception:
+                        log.exception("No se pudo guardar %s", pid)
+                        db.conn.rollback()
+                        stats["errores"] += 1
+                        continue
+                    stats["fichas"] += 1
+                    dias_pub = f.get("dias_publicada", dias_pub)
+                    if not previa:
+                        stats["nuevas"] += 1
+                        db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'nueva', NULL)", (pid, inicio))
+                    stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, f.get("fotos") or [])
+                elif not previa:
+                    continue  # no pudimos leerla y no la conocíamos: se intenta mañana
+
+            db.ejecutar("UPDATE propiedades SET ultima_vez_visto = ? WHERE id = ?", (inicio, pid))
+            fila = db.fila("SELECT precio, moneda FROM propiedades WHERE id = ?", (pid,))
+            if fila:
+                db.ejecutar(
+                    """INSERT INTO historial_diario (propiedad_id, fecha, precio, moneda, vistas, dias_publicada)
+                       VALUES (?, ?, ?, ?, ?, ?)
+                       ON CONFLICT (propiedad_id, fecha) DO UPDATE SET precio = excluded.precio,
+                         vistas = excluded.vistas, dias_publicada = excluded.dias_publicada""",
+                    (pid, hoy, fila["precio"], fila["moneda"], res.get("vistas"), dias_pub),
+                )
+            db.commit()
+    except Exception:
+        log.exception("La corrida de %s se cortó", portal.nombre)
+        completa = False
+        stats["errores"] += 1
+        db.conn.rollback()
+
+    # Fotos pendientes (anotadas sin almacén o que fallaron antes): se intentan ahora.
+    if almacen and completa:
+        pendientes = db.filas(
+            """SELECT f.propiedad_id, f.url_origen, f.posicion FROM fotos f JOIN propiedades p ON p.id = f.propiedad_id
+               WHERE p.portal = ? AND p.activa = 1 AND f.archivo IS NULL ORDER BY f.propiedad_id, f.posicion""",
+            (portal.nombre,))
+        por_prop = {}
+        for r in pendientes:
+            por_prop.setdefault(r["propiedad_id"], []).append((r["posicion"], r["url_origen"]))
+        for pid, urls in por_prop.items():
+            if max_fichas is not None:
+                break
+            try:
+                stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, urls)
+                db.commit()
+            except Exception:
+                log.exception("Fotos pendientes de %s", pid)
+                db.conn.rollback()
+
+    # Bajas: solo si el listado se recorrió entero y vimos una cantidad razonable.
+    activas = db.filas("SELECT id FROM propiedades WHERE portal = ? AND activa = 1", (portal.nombre,))
+    previas = len(activas)
+    faltan = [a["id"] for a in activas if a["id"] not in vistos]
+    nota = None
+    if max_fichas is not None:
+        nota = "prueba con límite de fichas: no se calculan bajas"
+    elif completa and previas and len(vistos) >= config.MIN_COBERTURA_PARA_BAJAS * previas:
+        for pid in faltan:
+            db.ejecutar("UPDATE propiedades SET activa = 0, fecha_baja = ? WHERE id = ?", (inicio, pid))
+            db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'eliminada', NULL)", (pid, inicio))
+        stats["bajas"] = len(faltan)
+    elif faltan:
+        nota = f"no se marcaron {len(faltan)} bajas: corrida incompleta o con muy pocas propiedades"
+
+    db.ejecutar("INSERT INTO corridas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (portal.nombre, inicio, ahora(), stats["vistas"], stats["nuevas"], stats["bajas"],
+                 stats["fichas"], stats["fotos"], stats["errores"], int(completa), nota))
+    db.commit()
+    log.info("%s listo: %s %s", portal.nombre, stats, nota or "")
+    return stats

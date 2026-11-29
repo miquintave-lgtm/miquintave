@@ -1,0 +1,47 @@
+"""Uso:
+  python -m recolector                     # corre todos los portales, agrupa duplicados y muestra resumen
+  python -m recolector --portal rentahouse # solo un portal
+  python -m recolector --prueba 5          # prueba rápida: máximo 5 fichas por portal
+  python -m recolector --resumen           # solo muestra el resumen
+"""
+import argparse
+import logging
+
+from . import duplicados, recolectar
+from .db import DB
+from .portales import PORTALES
+
+
+def resumen(db):
+    print("\n=== Resumen ===")
+    for r in db.filas("""SELECT portal, COUNT(*) AS total, SUM(activa) AS activas
+                         FROM propiedades GROUP BY portal"""):
+        print(f"{r['portal']:12} activas {r['activas']:5}  histórico {r['total']:5}")
+    f = db.fila("SELECT COUNT(*) AS n, SUM(bytes) AS b FROM fotos WHERE archivo IS NOT NULL")
+    print(f"fotos guardadas: {f['n']}  ({(f['b'] or 0) / 1e6:.1f} MB en WebP)")
+    print("últimos eventos:")
+    for e in db.filas("SELECT tipo, COUNT(*) AS n FROM eventos WHERE fecha >= ? GROUP BY tipo",
+                      (recolectar.ahora()[:10],)):
+        print(f"  hoy {e['tipo']}: {e['n']}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--portal", choices=list(PORTALES))
+    ap.add_argument("--prueba", type=int, help="máximo de fichas por portal (no calcula bajas)")
+    ap.add_argument("--sin-fotos", action="store_true")
+    ap.add_argument("--resumen", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    db = DB()
+    if not a.resumen:
+        for nombre, portal in PORTALES.items():
+            if a.portal and nombre != a.portal:
+                continue
+            recolectar.correr(portal, db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)
+        print("duplicados:", duplicados.agrupar(db))
+    resumen(db)
+
+
+if __name__ == "__main__":
+    main()

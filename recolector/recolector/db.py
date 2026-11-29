@@ -1,0 +1,54 @@
+"""Capa mínima de base de datos: funciona igual con SQLite (local) y Postgres (Supabase)."""
+import json
+import sqlite3
+from pathlib import Path
+
+from . import config
+
+SCHEMA = (Path(__file__).resolve().parent.parent / "schema.sql").read_text()
+
+
+class DB:
+    def __init__(self):
+        if config.DATABASE_URL:
+            import psycopg  # solo hace falta si se usa Supabase
+
+            self.pg = True
+            self.conn = psycopg.connect(config.DATABASE_URL, autocommit=False)
+        else:
+            self.pg = False
+            config.SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            self.conn = sqlite3.connect(config.SQLITE_PATH)
+            self.conn.row_factory = sqlite3.Row
+        self.crear_tablas()
+
+    def _q(self, sql):
+        return sql.replace("?", "%s") if self.pg else sql
+
+    def crear_tablas(self):
+        cur = self.conn.cursor()
+        for stmt in SCHEMA.split(";"):
+            if stmt.strip():
+                cur.execute(stmt)
+        self.conn.commit()
+
+    def ejecutar(self, sql, params=()):
+        cur = self.conn.cursor()
+        cur.execute(self._q(sql), params)
+        return cur
+
+    def filas(self, sql, params=()):
+        cur = self.ejecutar(sql, params)
+        cols = [c[0] for c in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def fila(self, sql, params=()):
+        r = self.filas(sql, params)
+        return r[0] if r else None
+
+    def commit(self):
+        self.conn.commit()
+
+    @staticmethod
+    def js(obj):
+        return json.dumps(obj, ensure_ascii=False, default=str)

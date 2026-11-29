@@ -1,0 +1,43 @@
+# Corrida diaria del recolector en GitHub Actions.
+# Secrets necesarios (Settings > Secrets and variables > Actions):
+#   DATABASE_URL          cadena "Session pooler" de Supabase
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   Cloudflare R2 (si faltan, no se guardan fotos)
+name: Recolectar propiedades
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 5:00 a. m. hora de Venezuela
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Máximo de fichas por portal (vacío = corrida completa)"
+        required: false
+        default: ""
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    defaults:
+      run:
+        working-directory: recolector
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: miquintave-fotos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Revisar configuración
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "Falta el secret DATABASE_URL"; exit 1; fi
+          if [ -z "$R2_ACCOUNT_ID" ]; then echo "Aviso: sin R2, la corrida no guardará fotos"; fi
+      - run: pip install -r requirements.txt
+      - name: Recolectar
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.prueba }}" ]; then ARGS="--prueba ${{ github.event.inputs.prueba }}"; fi
+          if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
+          python -m recolector $ARGS
