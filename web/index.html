@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mi QuintaVe · Casas y apartamentos en Barquisimeto y Acarigua</title>
-<meta name="description" content="Casas, apartamentos y locales en venta y alquiler en Barquisimeto, Cabudare, Acarigua y Araure.">
+<title>Mi QuintaVe · Casas y apartamentos en Venezuela</title>
+<meta name="description" content="Casas, apartamentos y locales en venta y alquiler en Caracas, Valencia, Maracaibo, Barquisimeto y Acarigua.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
@@ -287,6 +287,8 @@ function amenidades(c){
   if(o.amenidades_texto) String(o.amenidades_texto).split(/[,\n]/).map(s=>s.trim()).filter(Boolean).slice(0,6).forEach(s=>out.push(s));
   return out.map(esc);
 }
+const CIUDADES={Barquisimeto:{c:[10.06,-69.33],e:"Lara"},Acarigua:{c:[9.555,-69.205],e:"Portuguesa"},Valencia:{c:[10.19,-68.0],e:"Carabobo"},Caracas:{c:[10.49,-66.87],e:"Distrito Capital"},Maracaibo:{c:[10.66,-71.63],e:"Zulia"}};
+function ciudadDe(r){const t=((r.estado||"")+" "+(r.ciudad||"")).toLowerCase();if(/portuguesa|acarigua|araure/.test(t))return"Acarigua";if(/carabobo|valencia|naguanagua|san diego/.test(t))return"Valencia";if(/zulia|maracaibo/.test(t))return"Maracaibo";if(/distrito|miranda|caracas|chacao|baruta|hatillo/.test(t))return"Caracas";return"Barquisimeto"}
 const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House"};
 async function cargar(){
   const cols="id,portal,url,titulo,descripcion,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id";
@@ -298,8 +300,7 @@ async function cargar(){
   const grupos=new Set();let n=0;
   for(const r of props){
     if(r.grupo_id){if(grupos.has(r.grupo_id))continue;grupos.add(r.grupo_id)}
-    const est=(r.estado||"").toLowerCase();
-    const city=est.includes("portuguesa")?"Acarigua":"Barquisimeto";
+    const city=ciudadDe(r);
     const zone=esc(r.sector||cap((r.ciudad||"").toLowerCase())||city);
     const tipo=esc(cap(r.tipo||"Propiedad"));
     const m2=Math.round(r.m2_construccion||r.m2_terreno||0);
@@ -360,7 +361,7 @@ function viewHome(){
      <input id="hq" placeholder="Ciudad, urbanización o avenida" aria-label="Buscar" value="${state.q}">
      <button class="btn primary">Buscar</button>
    </form>
-   <div class="chips">${["Zona Este","Nueva Segovia","Cabudare","Santa Elena","Acarigua"].map(z=>`<button class="chip" data-z="${z}">${z}</button>`).join("")}</div>
+   <div class="chips">${["Caracas","Valencia","Maracaibo","Barquisimeto","Acarigua"].map(z=>`<button class="chip" data-z="${z}">${z}</button>`).join("")}</div>
    </div>${skyline}</section>
   <section class="block"><div class="wrap">
    <div class="sec-head"><div><div class="eyebrow">Barquisimeto</div><h2>Propiedades destacadas</h2></div><a class="btn ghost" href="#resultados">Ver todas en el mapa</a></div>
@@ -375,9 +376,7 @@ function viewHome(){
   <section class="block"><div class="wrap">
    <div class="sec-head"><div><div class="eyebrow">Ciudades</div><h2>Ciudades disponibles</h2></div></div>
    <div class="cities">
-    <a class="city" href="#resultados" data-city="Barquisimeto"><span class="live">● Activa</span><h3>Barquisimeto</h3><span class="num">${P.filter(p=>p.city==="Barquisimeto").length} propiedades</span></a>
-    <a class="city" href="#resultados" data-city="Acarigua"><span class="live">● Activa</span><h3>Acarigua</h3><span class="num">${P.filter(p=>p.city==="Acarigua").length} propiedades</span></a>
-    <div class="city soon"><span class="live">Próximamente</span><h3>Valencia · Maracay · Caracas</h3><span>Cuando tengamos equipo de verificación allá</span></div>
+    ${Object.keys(CIUDADES).map(c=>{const n=P.filter(p=>p.city===c).length;return `<a class="city${n?"":" soon"}" href="#resultados" data-city="${c}"><span class="live">${n?"● Activa":"Llegando"}</span><h3>${c}</h3><span class="num">${n?n.toLocaleString("es-VE")+" propiedades":"Cargando propiedades"}</span></a>`}).join("")}
    </div></div></section>`;
 }
 
@@ -388,7 +387,7 @@ let mapa=null;
 function pintarMapa(list){
   const el=document.getElementById("mapa");if(!el||!window.L)return;
   if(mapa){mapa.remove();mapa=null}
-  const centro=state.city==="Acarigua"?[9.555,-69.205]:[10.06,-69.33];
+  const centro=(CIUDADES[state.city]||CIUDADES.Barquisimeto).c;
   mapa=L.map(el,{scrollWheelZoom:false}).setView(centro,12);
   mapa.attributionControl.setPrefix(false);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(mapa);
@@ -409,7 +408,7 @@ function viewResults(){
   const list=filtered();
   return `<div class="results"><div class="list">
    <div class="filters">
-    <select id="f-city" aria-label="Ciudad"><option ${state.city==="Barquisimeto"?"selected":""}>Barquisimeto</option><option ${state.city==="Acarigua"?"selected":""}>Acarigua</option></select>
+    <select id="f-city" aria-label="Ciudad">${Object.keys(CIUDADES).map(c=>`<option ${state.city===c?"selected":""}>${c}</option>`).join("")}</select>
     <select id="f-op" aria-label="Operación"><option value="venta" ${state.op==="venta"?"selected":""}>En venta</option><option value="alquiler" ${state.op==="alquiler"?"selected":""}>En alquiler</option></select>
     <select id="f-type" aria-label="Tipo">${["todos","Casa","Apartamento","Townhouse","Penthouse","Quinta","Anexo","Local comercial","Oficina","Terreno"].map(t=>`<option value="${t}" ${state.type===t?"selected":""}>${t==="todos"?"Todo tipo":t}</option>`).join("")}</select>
     <label class="tog"><input type="checkbox" id="f-v" ${state.onlyV?"checked":""}> Solo verificadas</label>
@@ -431,7 +430,7 @@ function viewDetail(id){
    <div class="detail"><div>
     <div class="eyebrow">${p.type} ${p.op==="venta"?"en venta":"en alquiler"}</div>
     <h1 class="num" style="margin:6px 0">${priceHTML(p)}</h1>
-    <div style="color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center">${p.addr}${p.addr.includes(p.city)?"":", "+p.city} <a class="maplink" href="https://www.google.com/maps/search/?api=1&query=${p.lat!=null?p.lat+","+p.lon:encodeURIComponent((p.addr.startsWith("Dirección no")?"":p.addr+", ")+(p.zone==="Barquisimeto"?"":p.zone+", ")+p.city+", "+(p.city==="Acarigua"?"Portuguesa":"Lara")+", Venezuela")}" target="_blank" rel="noopener">Ver en Google Maps ↗</a></div>${p.src&&p.addr.startsWith("Dirección no")?`<div class="hint">El anuncio no indica la dirección; el mapa muestra solo la ciudad.</div>`:""}
+    <div style="color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center">${p.addr}${p.addr.includes(p.city)?"":", "+p.city} <a class="maplink" href="https://www.google.com/maps/search/?api=1&query=${p.lat!=null?p.lat+","+p.lon:encodeURIComponent((p.addr.startsWith("Dirección no")?"":p.addr+", ")+(p.zone==="Barquisimeto"?"":p.zone+", ")+p.city+", "+(CIUDADES[p.city]||{}).e+", Venezuela")}" target="_blank" rel="noopener">Ver en Google Maps ↗</a></div>${p.src&&p.addr.startsWith("Dirección no")?`<div class="hint">El anuncio no indica la dirección; el mapa muestra solo la ciudad.</div>`:""}
     <div class="facts num">${facts.map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join("")}</div>
     <div class="verif"><h3>${p.v?`Verificado · ${TIERS[p.v]}`:"Esta propiedad aún no está verificada"}</h3>
      <ul>${checks.map(c=>`<li class="${c[1]?"":"no"}">${c[0]}</li>`).join("")}</ul>
@@ -523,8 +522,8 @@ function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.fi
 function bind(){
   const hs=document.getElementById("hs");
   if(hs){hs.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{state.op=b.dataset.op;hs.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b))});
-    hs.onsubmit=e=>{e.preventDefault();const q=document.getElementById("hq").value.trim();state.city=/acarigua|araure|llano/i.test(q)?"Acarigua":"Barquisimeto";state.q=/^(barquisimeto|acarigua)$/i.test(q)?"":q;location.hash="resultados"}}
-  document.querySelectorAll(".chip[data-z]").forEach(c=>c.onclick=()=>{const z=c.dataset.z;if(z==="Acarigua"){state.city="Acarigua";state.q=""}else{state.city="Barquisimeto";state.q=z}location.hash="resultados"});
+    hs.onsubmit=e=>{e.preventDefault();const q=document.getElementById("hq").value.trim();state.city=ciudadDe({ciudad:q});state.q=/^(barquisimeto|acarigua|caracas|valencia|maracaibo)$/i.test(q)?"":q;location.hash="resultados"}}
+  document.querySelectorAll(".chip[data-z]").forEach(c=>c.onclick=()=>{const z=c.dataset.z;if(CIUDADES[z]){state.city=z;state.q=""}else{state.city="Barquisimeto";state.q=z}location.hash="resultados"});
   document.querySelectorAll("[data-city]").forEach(c=>c.onclick=()=>{state.city=c.dataset.city;state.q=""});
   const on=(id,ev,fn)=>{const el=document.getElementById(id);if(el)el[ev]=fn};
   on("f-city","onchange",e=>{state.city=e.target.value;state.q="";render()});

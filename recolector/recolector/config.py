@@ -28,12 +28,35 @@ USER_AGENT = os.getenv(
     "(KHTML, like Gecko) Chrome/130.0 Safari/537.36",
 )
 
-# Zonas a recolectar. Estado (como lo nombra cada portal) -> ciudades/municipios que nos interesan.
-# Barquisimeto incluye Cabudare (misma zona metropolitana); Acarigua incluye Araure.
+# Zonas a recolectar. Estado -> ciudades/municipios que nos interesan (texto normalizado con guiones).
+# Barquisimeto incluye Cabudare; Acarigua incluye Araure; Valencia incluye Naguanagua y San Diego;
+# Caracas incluye los municipios de Miranda del área metropolitana; Maracaibo incluye San Francisco.
 ZONAS = {
     "lara": ["barquisimeto", "cabudare", "iribarren", "palavecino"],
     "portuguesa": ["acarigua", "araure", "paez"],
+    "carabobo": ["valencia", "naguanagua", "san-diego"],
+    "distrito-capital": ["caracas"],
+    "miranda": ["caracas", "chacao", "baruta", "el-hatillo"],
+    "zulia": ["maracaibo", "san-francisco"],
 }
+
+# Cada portal nombra algunos estados distinto; None = ese portal no se recorre en ese estado.
+# (Rent-A-House pone toda Caracas, incluso Chacao y Baruta, en "distrito-metropolitano".)
+ESTADOS_PORTAL = {
+    "rentahouse": {"distrito-capital": "distrito-metropolitano", "miranda": None},
+    "century21": {},
+}
+
+
+def zonas(portal):
+    """Estados con el nombre que usa ese portal -> ciudades."""
+    alias = ESTADOS_PORTAL.get(portal, {})
+    return {alias.get(e, e): c for e, c in ZONAS.items() if alias.get(e, e)}
+
+
+# Tiempo máximo por portal en cada corrida (minutos). Si se pasa, la corrida se corta sin marcar bajas
+# y al día siguiente sigue donde quedó (las propiedades ya leídas no se vuelven a leer).
+LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "230")), "century21": int(os.getenv("LIMITE_C21", "70"))}
 
 # Seguridad para no marcar como "eliminadas" propiedades por un fallo del portal:
 # solo se marcan bajas si esta corrida vio al menos este % de las activas de la corrida anterior.

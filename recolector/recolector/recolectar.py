@@ -1,5 +1,6 @@
 """Corrida diaria de un portal: altas, bajas, cambios de precio, fichas, fotos e historial."""
 import logging
+import time
 from datetime import datetime, timezone
 
 from . import config, fotos
@@ -86,9 +87,17 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     stats = dict(vistas=0, nuevas=0, bajas=0, fichas=0, fotos=0, errores=0)
     vistos = set()
     completa = True
+    t0 = time.monotonic()
+    limite = config.LIMITE_MINUTOS.get(portal.nombre, 300) * 60
+    nota_tiempo = None
 
     try:
         for res in portal.listar(http):
+            if time.monotonic() - t0 > limite:
+                completa = False
+                nota_tiempo = f"cortada por tiempo ({limite // 60} min); sigue mañana"
+                log.warning("%s: %s", portal.nombre, nota_tiempo)
+                break
             if not res["zona_ok"]:
                 continue
             pid = f"{portal.nombre}:{res['id_portal']}"
@@ -159,7 +168,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
         for r in pendientes:
             por_prop.setdefault(r["propiedad_id"], []).append((r["posicion"], r["url_origen"]))
         for pid, urls in por_prop.items():
-            if max_fichas is not None:
+            if max_fichas is not None or time.monotonic() - t0 > limite:
                 break
             try:
                 stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, urls)
@@ -172,7 +181,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     activas = db.filas("SELECT id FROM propiedades WHERE portal = ? AND activa = 1", (portal.nombre,))
     previas = len(activas)
     faltan = [a["id"] for a in activas if a["id"] not in vistos]
-    nota = None
+    nota = nota_tiempo
     if max_fichas is not None:
         nota = "prueba con límite de fichas: no se calculan bajas"
     elif completa and previas and len(vistos) >= config.MIN_COBERTURA_PARA_BAJAS * previas:
@@ -180,7 +189,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
             db.ejecutar("UPDATE propiedades SET activa = 0, fecha_baja = ? WHERE id = ?", (inicio, pid))
             db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'eliminada', NULL)", (pid, inicio))
         stats["bajas"] = len(faltan)
-    elif faltan:
+    elif faltan and not nota:
         nota = f"no se marcaron {len(faltan)} bajas: corrida incompleta o con muy pocas propiedades"
 
     db.ejecutar("INSERT INTO corridas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

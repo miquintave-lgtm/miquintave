@@ -12,6 +12,9 @@ on:
         description: "Máximo de fichas por portal (vacío = corrida completa)"
         required: false
         default: ""
+concurrency:
+  group: recolectar
+  cancel-in-progress: false
 jobs:
   recolectar:
     runs-on: ubuntu-latest

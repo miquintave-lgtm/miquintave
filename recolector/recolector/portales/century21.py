@@ -35,7 +35,7 @@ class Century21(Portal):
     nombre = "century21"
 
     def listar(self, http):
-        for estado, ciudades in config.ZONAS.items():
+        for estado, ciudades in config.zonas("century21").items():
             vistos = set()
             for pagina in range(1, 100):
                 url = (f"{BASE}/v/resultados/operacion_alquiler-o-venta/en-pais_venezuela/"

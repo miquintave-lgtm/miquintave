@@ -25,7 +25,7 @@ class RentAHouse(Portal):
     nombre = "rentahouse"
 
     def listar(self, http):
-        for estado, ciudades in config.ZONAS.items():
+        for estado, ciudades in config.zonas("rentahouse").items():
             vistos = set()
             for pagina in range(1, 300):
                 url = (f"{BASE}/propiedades_ubicadas_en_{estado}_st.html"
