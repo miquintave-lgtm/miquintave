@@ -389,9 +389,10 @@ function pintarMapa(list){
   if(mapa){mapa.remove();mapa=null}
   const centro=state.city==="Acarigua"?[9.555,-69.205]:[10.06,-69.33];
   mapa=L.map(el,{scrollWheelZoom:false}).setView(centro,12);
+  mapa.attributionControl.setPrefix(false);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(mapa);
   const pts=[];
-  list.forEach(p=>{if(p.lat==null||p.lon==null)return;
+  list.forEach(p=>{if(p.lat==null||p.lon==null||Math.abs(p.lat-centro[0])>0.5||Math.abs(p.lon-centro[1])>0.5)return;
     const t=p.op==="alquiler"?`$${p.price}/m`:(p.price>=1000?`$${Math.round(p.price/1000)}k`:`$${p.price}`);
     const m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<span class="lpin" data-id="${p.id}">${t}</span>`,iconSize:null})}).addTo(mapa);
     m.on("click",()=>location.hash="propiedad-"+p.id);
