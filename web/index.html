@@ -117,6 +117,7 @@ section.block{padding-block:48px}
 .price small{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:500}
 .specs{display:flex;gap:12px;color:var(--muted);font-size:14px;flex-wrap:wrap}
 .specs b{color:var(--ink);font-weight:600}
+.credito{font-size:11px;color:var(--muted);opacity:.85;margin-top:2px}
 .addr{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* cities + how */
@@ -252,10 +253,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <a class="btn mango" href="#publicar">Publicar gratis</a>
   </div>
 </header>
-<div class="proto">Versión de prueba: las propiedades vienen de anuncios públicos (Century 21 y Rent-A-House), con enlace al original. Aún no están verificadas por Mi QuintaVe. Los agentes son ejemplos.</div>
+<div class="proto">Mi QuintaVe reúne en un solo lugar anuncios publicados en otros portales inmobiliarios. Cada anuncio enlaza a su publicación original; las fotos y textos pertenecen a sus autores. Aún no están verificados por Mi QuintaVe.</div>
 <main id="app"></main>
 
-<footer><div class="wrap"><span>Mi QuintaVe · miquintave.com · Proyecto experimental sin fines de lucro</span><span>Precios en US$ · Verificación hecha por el equipo de Mi QuintaVe</span></div></footer>
+<footer><div class="wrap"><span>Mi QuintaVe · miquintave.com · Proyecto experimental sin fines de lucro. Plataforma que enlaza anuncios de distintos portales; fotos y textos son propiedad de sus autores y se muestran con crédito y enlace al original.</span><span>Precios en US$ · Verificación hecha por el equipo de Mi QuintaVe</span></div></footer>
 
 <script>
 const AGENTS=[
@@ -344,7 +345,7 @@ function badge(p){return p.v?`<span class="badge v">Verificado N${p.v}</span>`:`
 function card(p){
   const specs=p.beds?`<span><b>${p.beds}</b> hab</span><span><b>${p.baths}</b> baños</span><span><b>${p.m2}</b> m²</span>`:`<span>${p.type}</span><span><b>${p.m2}</b> m²</span>`;
   return `<a class="card${state.hl===p.id?" hl":""}" href="#propiedad-${p.id}" data-id="${p.id}"><span class="ph">${photo(p)}${badge(p)}<span class="tag-op">${p.op==="venta"?"En venta":"En alquiler"}</span></span>
-  <div class="body"><div class="price num">${priceHTML(p)}</div><div class="specs num">${specs}</div><div class="addr">${p.addr}</div></div></a>`;
+  <div class="body"><div class="price num">${priceHTML(p)}</div><div class="specs num">${specs}</div><div class="addr">${p.addr}</div>${p.img?`<div class="credito">Foto cortesía de ${p.portal}</div>`:""}</div></a>`;
 }
 const skyline=`<svg class="skyline" viewBox="0 0 640 200" aria-hidden="true"><path fill="#fff" d="M0 200V150h40v-30h30v30h20V90h50v110h20V60h18l12-30 12 30h18v140h30v-70h60v70h20V110h40v90h30V70h40v130h40v-60h50v60h30V100h40v100z"/></svg>`;
 
@@ -426,7 +427,7 @@ function viewDetail(id){
   const facts=[[p.m2+" m²","Construcción"],[p.beds||"–","Habitaciones"],[p.baths||"–","Baños"],[p.park||"–","Puestos"],...(p.year?[[p.year,"Año de construcción"]]:[]),[p.op==="venta"?fmt(Math.round(p.price/p.m2)):"–","Precio por m²"],...(p.src?[]:[[p.days+" días","Publicada"]])];
   return `<div class="wrap">
    <div class="crumbs"><a href="#resultados">${p.city}</a> › ${p.zone} › ${p.type}</div>
-   <div id="galeria">${p.img?`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div>`:`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div>`}</div>
+   <div id="galeria">${p.img?`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div><div class="credito" style="margin-top:6px">Foto cortesía de ${p.portal}</div>`:`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div>`}</div>
    <div class="detail"><div>
     <div class="eyebrow">${p.type} ${p.op==="venta"?"en venta":"en alquiler"}</div>
     <h1 class="num" style="margin:6px 0">${priceHTML(p)}</h1>
@@ -516,7 +517,7 @@ function render(){
   document.querySelectorAll("nav.main a").forEach(a=>a.classList.toggle("on",h==="resultados"&&a.dataset.op===state.op));
   bind();
   if(h==="resultados") pintarMapa(filtered());
-  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div>`})}}
+  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
 function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.find(x=>"propiedad-"+x.id===location.hash.slice(1));const v=Math.max(0,Math.min(100,+i.value||0));document.getElementById("ini-out").innerHTML=`Inicial: <b>${fmt(Math.round(p.price*v/100))}</b> · Resto: <b>${fmt(Math.round(p.price*(100-v)/100))}</b>`}
 function bind(){
