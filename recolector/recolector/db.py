@@ -6,6 +6,7 @@ from pathlib import Path
 from . import config
 
 SCHEMA = (Path(__file__).resolve().parent.parent / "schema.sql").read_text()
+WEB_PG = (Path(__file__).resolve().parent.parent / "web_postgres.sql").read_text()
 
 
 class DB:
@@ -27,9 +28,13 @@ class DB:
 
     def crear_tablas(self):
         cur = self.conn.cursor()
-        for stmt in SCHEMA.split(";"):
-            if stmt.strip():
-                cur.execute(stmt)
+        sqls = [SCHEMA]
+        if self.pg:
+            sqls.append(WEB_PG)
+        for sql in sqls:
+            for stmt in sql.split(";"):
+                if stmt.strip() and not all(l.strip().startswith("--") or not l.strip() for l in stmt.splitlines()):
+                    cur.execute(stmt)
         self.conn.commit()
 
     def ejecutar(self, sql, params=()):
