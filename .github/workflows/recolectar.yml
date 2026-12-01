@@ -8,6 +8,10 @@ on:
     - cron: "0 7 * * *"   # 3:00 a. m. hora de Venezuela
   workflow_dispatch:
     inputs:
+      solo_resumen:
+        description: "Solo mostrar el resumen (no recolecta)"
+        required: false
+        default: ""
       prueba:
         description: "Máximo de fichas por portal (vacío = corrida completa)"
         required: false
@@ -41,6 +45,7 @@ jobs:
       - name: Recolectar
         run: |
           ARGS=""
+          if [ -n "${{ github.event.inputs.solo_resumen }}" ]; then ARGS="--resumen"; fi
           if [ -n "${{ github.event.inputs.prueba }}" ]; then ARGS="--prueba ${{ github.event.inputs.prueba }}"; fi
           if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
           python -m recolector $ARGS

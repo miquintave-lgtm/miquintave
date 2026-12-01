@@ -19,6 +19,20 @@ def resumen(db):
         print(f"{r['portal']:12} activas {r['activas']:5}  histórico {r['total']:5}")
     f = db.fila("SELECT COUNT(*) AS n, SUM(bytes) AS b FROM fotos WHERE archivo IS NOT NULL")
     print(f"fotos guardadas: {f['n']}  ({(f['b'] or 0) / 1e6:.1f} MB en WebP)")
+    c = db.fila("""SELECT COUNT(*) AS anuncios,
+                          COUNT(NULLIF(TRIM(agente), '')) AS con_nombre,
+                          COUNT(DISTINCT NULLIF(TRIM(agente), '')) AS nombres,
+                          COUNT(NULLIF(TRIM(agente_telefono), '')) AS con_tel,
+                          COUNT(DISTINCT NULLIF(TRIM(agente_telefono), '')) AS telefonos,
+                          COUNT(DISTINCT NULLIF(TRIM(oficina), '')) AS oficinas
+                   FROM propiedades WHERE activa = 1""")
+    print(f"contactos (anuncios activos {c['anuncios']}): con nombre de agente {c['con_nombre']}, "
+          f"agentes distintos {c['nombres']}, con teléfono {c['con_tel']}, teléfonos distintos "
+          f"{c['telefonos']}, oficinas distintas {c['oficinas']}, correos 0 (no se recolectan)")
+    for r in db.filas("""SELECT portal, COUNT(DISTINCT NULLIF(TRIM(agente), '')) AS nombres,
+                                COUNT(DISTINCT NULLIF(TRIM(agente_telefono), '')) AS telefonos
+                         FROM propiedades WHERE activa = 1 GROUP BY portal"""):
+        print(f"  {r['portal']:12} agentes {r['nombres']}  teléfonos {r['telefonos']}")
     print("últimos eventos:")
     for e in db.filas("SELECT tipo, COUNT(*) AS n FROM eventos WHERE fecha >= ? GROUP BY tipo",
                       (recolectar.ahora()[:10],)):
