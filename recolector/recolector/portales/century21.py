@@ -28,7 +28,7 @@ def extraer_props(html):
 
 def en_zona(texto_ubicacion, ciudades):
     t = normalizar(texto_ubicacion)
-    return any(c in t for c in ciudades)
+    return not ciudades or any(c in t for c in ciudades)
 
 
 class Century21(Portal):

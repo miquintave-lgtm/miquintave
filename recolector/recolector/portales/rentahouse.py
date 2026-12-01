@@ -53,7 +53,7 @@ class RentAHouse(Portal):
                         "url": href if href.startswith("http") else BASE + href,
                         "precio": numero(precio_txt),
                         "moneda": "USD" if "USD" in precio_txt else None,
-                        "zona_ok": any(c in ciudad for c in ciudades),
+                        "zona_ok": not ciudades or any(c in ciudad for c in ciudades),
                         "vistas": None,
                         "dias_publicada": None,
                         "parcial": {"ciudad": ciudad, "estado": estado},

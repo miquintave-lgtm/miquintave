@@ -38,13 +38,15 @@ ZONAS = {
     "distrito-capital": ["caracas"],
     "miranda": ["caracas", "chacao", "baruta", "el-hatillo"],
     "zulia": ["maracaibo", "san-francisco"],
+    "aragua": ["maracay", "turmero", "girardot", "mario-briceno-iragorry", "santiago-marino"],
+    "miranda-resto": [],  # lista vacía = todo el estado
 }
 
 # Cada portal nombra algunos estados distinto; None = ese portal no se recorre en ese estado.
 # (Rent-A-House pone toda Caracas, incluso Chacao y Baruta, en "distrito-metropolitano".)
 ESTADOS_PORTAL = {
-    "rentahouse": {"distrito-capital": "distrito-metropolitano", "miranda": None},
-    "century21": {},
+    "rentahouse": {"distrito-capital": "distrito-metropolitano", "miranda": None, "miranda-resto": "miranda"},
+    "century21": {"miranda": None, "miranda-resto": "miranda"},
 }
 
 
