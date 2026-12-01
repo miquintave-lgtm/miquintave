@@ -41,6 +41,17 @@ class Almacen:
         else:
             config.FOTOS_DIR.mkdir(parents=True, exist_ok=True)
 
+    def borrar(self, claves):
+        """Borra archivos del almacén (en lotes de 1000 para R2)."""
+        claves = [c for c in claves if c]
+        if self.r2:
+            for i in range(0, len(claves), 1000):
+                self.r2.delete_objects(Bucket=config.R2_BUCKET, Delete={
+                    "Objects": [{"Key": c} for c in claves[i:i + 1000]], "Quiet": True})
+        else:
+            for c in claves:
+                (config.FOTOS_DIR / c).unlink(missing_ok=True)
+
     def guardar(self, clave, datos):
         if self.r2:
             self.r2.put_object(Bucket=config.R2_BUCKET, Key=clave, Body=datos,

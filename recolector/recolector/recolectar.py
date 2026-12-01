@@ -77,6 +77,25 @@ def descargar_fotos(db, http, almacen, pid, urls, limite=None):
     return hechas
 
 
+def limpiar_fotos(db, almacen, portal):
+    """Libera espacio: borra las fotos (menos la portada) de anuncios dados de baja hace días.
+    Si el anuncio vuelve, las fotos se bajan de nuevo porque quedan sin archivo."""
+    filas = db.filas(
+        """SELECT f.propiedad_id, f.url_origen, f.archivo, p.fecha_baja FROM fotos f
+           JOIN propiedades p ON p.id = f.propiedad_id
+           WHERE p.portal = ? AND p.activa = 0 AND f.archivo IS NOT NULL AND f.posicion > 0""",
+        (portal,))
+    viejas = [f for f in filas if dias_desde(f["fecha_baja"]) >= config.DIAS_GRACIA_FOTOS]
+    if not viejas:
+        return 0
+    almacen.borrar([f["archivo"] for f in viejas])
+    for f in viejas:
+        db.ejecutar("UPDATE fotos SET archivo = NULL, descargada = NULL, bytes = NULL "
+                    "WHERE propiedad_id = ? AND url_origen = ?", (f["propiedad_id"], f["url_origen"]))
+    db.commit()
+    return len(viejas)
+
+
 def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     db = db or DB()
     http = Cliente()
@@ -191,6 +210,15 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
         stats["bajas"] = len(faltan)
     elif faltan and not nota:
         nota = f"no se marcaron {len(faltan)} bajas: corrida incompleta o con muy pocas propiedades"
+
+    if almacen is not None and max_fichas is None:
+        try:
+            n = limpiar_fotos(db, almacen, portal.nombre)
+            if n:
+                log.info("%s: %d fotos de anuncios dados de baja borradas", portal.nombre, n)
+        except Exception:
+            log.exception("Limpieza de fotos de %s", portal.nombre)
+            db.conn.rollback()
 
     db.ejecutar("INSERT INTO corridas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (portal.nombre, inicio, ahora(), stats["vistas"], stats["nuevas"], stats["bajas"],

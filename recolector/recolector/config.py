@@ -61,6 +61,8 @@ LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "230")), "century21"
 # Seguridad para no marcar como "eliminadas" propiedades por un fallo del portal:
 # solo se marcan bajas si esta corrida vio al menos este % de las activas de la corrida anterior.
 MIN_COBERTURA_PARA_BAJAS = 0.7
+# Fotos de anuncios dados de baja: se borran del almacén pasados estos días (se conserva la portada).
+DIAS_GRACIA_FOTOS = int(os.getenv("DIAS_GRACIA_FOTOS", "15"))
 
 # Cada cuántos días volver a leer la ficha completa aunque no haya cambiado el precio.
 REFRESCAR_FICHA_DIAS = 7
