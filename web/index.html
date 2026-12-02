@@ -238,6 +238,11 @@ section.block{padding-block:48px}
 footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);font-size:13px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Aviso de cookies (Google Analytics) */
+.cookies{position:fixed;left:16px;right:16px;bottom:16px;z-index:1000;max-width:560px;margin:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:14px}
+.cookies p{margin:0;flex:1}
+.cookies .btn{padding:8px 14px;white-space:nowrap}
 </style>
 
 </head>
@@ -549,9 +554,60 @@ document.querySelectorAll("nav.main a[data-op]").forEach(a=>a.addEventListener("
 addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 function setPal(p){document.documentElement.dataset.pal=p;document.querySelectorAll(".palsw button").forEach(b=>b.classList.toggle("on",b.dataset.pal===p));try{localStorage.setItem("pal",p)}catch(e){}}
 document.querySelectorAll(".palsw button").forEach(b=>b.onclick=()=>setPal(b.dataset.pal));
+
+// ===== Métricas: Google Analytics 4 =====
+// Pega aquí el ID de medición de GA4 (empieza por G-). Vacío = no se carga nada.
+const GA_ID="G-D4Y6GPPW41";
+function ga(ev,params){try{if(window.gtag)gtag("event",ev,params||{})}catch(e){}}
+function iniciarGA(){
+  if(!GA_ID)return;
+  window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};
+  gtag("js",new Date());
+  gtag("config",GA_ID,{send_page_view:false});
+  const sc=document.createElement("script");sc.async=true;sc.src="https://www.googletagmanager.com/gtag/js?id="+GA_ID;document.head.appendChild(sc);
+  let visto=false;try{visto=localStorage.getItem("mqv_cookies")==="ok"}catch(e){}
+  if(!visto){const d=document.createElement("div");d.className="cookies";d.setAttribute("role","status");
+    d.innerHTML='<p>Usamos cookies de Google Analytics para saber cuántas personas nos visitan y qué les interesa. No vendemos tus datos.</p><button type="button" class="btn primary">Entendido</button>';
+    d.querySelector("button").onclick=()=>{try{localStorage.setItem("mqv_cookies","ok")}catch(e){}d.remove()};document.body.appendChild(d)}
+}
+function vistaGA(){
+  const h=location.hash.slice(1)||"inicio";
+  const tipo=h.startsWith("propiedad-")?"propiedad":h.startsWith("agente-")?"agente":h;
+  ga("page_view",{page_title:tipo,page_location:location.href,page_path:"/"+(tipo==="propiedad"||tipo==="agente"?tipo:h)});
+  const m=h.match(/^propiedad-(\d+)$/);const p=m&&P.find(x=>x.id===+m[1]);
+  if(p)ga("ver_propiedad",{ciudad:p.city,zona:p.zone,operacion:p.op,tipo:p.type,precio:p.price,portal:p.portal||"",verificada:p.v?"si":"no"});
+  if(h==="resultados")ga("ver_resultados",{ciudad:state.city,operacion:state.op,tipo:state.type,busqueda:state.q||""});
+}
+// Clics importantes (un solo escuchador para toda la página)
+document.addEventListener("click",e=>{const t=e.target.closest("a,button,.pin,.city,.chip");if(!t)return;
+  const h=location.hash.slice(1);const m=h.match(/^propiedad-(\d+)$/);const p=m&&P.find(x=>x.id===+m[1]);
+  const base=p?{ciudad:p.city,operacion:p.op,tipo:p.type,precio:p.price,portal:p.portal||""}:{};
+  const txt=(t.textContent||"").trim();
+  if(t.matches("a[href^='http']")&&/^Ver anuncio en/.test(txt))ga("clic_portal_original",base);
+  else if(t.matches("a.maplink"))ga("clic_google_maps",base);
+  else if(t.matches("[data-copy]"))ga("copiar_telefono",base);
+  else if(t.id==="visit")ga("pedir_visita",base);
+  else if(t.matches(".btn.wa"))ga("clic_whatsapp",{pagina:h});
+  else if(t.matches(".chip[data-z]"))ga("elegir_zona",{zona:t.dataset.z});
+  else if(t.matches("[data-city]"))ga("elegir_ciudad",{ciudad:t.dataset.city});
+  else if(t.matches(".seg button,nav.main a[data-op]"))ga("elegir_operacion",{operacion:t.dataset.op});
+  else if(t.matches("a[href='#publicar']"))ga("ir_a_publicar",{desde:h||"inicio"});
+  else if(t.id==="next")ga("publicar_paso",{paso:step+1});
+  else if(t.matches("a[href^='#agente-']"))ga("ver_agente",base);
+  else if(t.matches(".card")&&h==="resultados")ga("clic_tarjeta",{ciudad:state.city,operacion:state.op});
+},true);
+document.addEventListener("submit",e=>{if(e.target.id==="hs"){const q=(document.getElementById("hq")||{}).value||"";ga("search",{search_term:q.trim().slice(0,80)})}},true);
+document.addEventListener("change",e=>{const id=e.target.id;
+  if(id==="f-city")ga("filtro",{campo:"ciudad",valor:e.target.value});
+  else if(id==="f-op")ga("filtro",{campo:"operacion",valor:e.target.value});
+  else if(id==="f-type")ga("filtro",{campo:"tipo",valor:e.target.value});
+  else if(id==="f-v")ga("filtro",{campo:"solo_verificadas",valor:e.target.checked?"si":"no"});
+},true);
+addEventListener("hashchange",()=>{if(CARGADO)vistaGA()});
+iniciarGA();
 setPal("marino");
 render();
-cargar().then(()=>{CARGADO=true;render()}).catch(e=>{ERROR_CARGA=e.message;render()});
+cargar().then(()=>{CARGADO=true;render();vistaGA()}).catch(e=>{ERROR_CARGA=e.message;render()});
 </script>
 </body>
 </html>
