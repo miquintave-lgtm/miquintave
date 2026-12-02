@@ -33,10 +33,20 @@ def resumen(db):
                                 COUNT(DISTINCT NULLIF(TRIM(agente_telefono), '')) AS telefonos
                          FROM propiedades WHERE activa = 1 GROUP BY portal"""):
         print(f"  {r['portal']:12} agentes {r['nombres']}  teléfonos {r['telefonos']}")
-    print("activas por estado:")
-    for r in db.filas("""SELECT LOWER(COALESCE(estado, '?')) AS e, COUNT(*) AS n FROM propiedades
-                         WHERE activa = 1 GROUP BY LOWER(COALESCE(estado, '?')) ORDER BY n DESC"""):
-        print(f"  {r['e']:25} {r['n']}")
+    print("activas por ciudad (como en la página):")
+    import re
+    reglas = [("Acarigua", "portuguesa|acarigua|araure"), ("Valencia", "carabobo|valencia|naguanagua|san diego"),
+              ("Maracaibo", "zulia|maracaibo"), ("Maracay", "aragua|maracay|turmero"),
+              ("Caracas", "distrito|caracas|chacao|baruta|hatillo|petare"),
+              ("Miranda", "miranda|los teques|guarenas|guatire|higuerote|carrizal|san antonio de los altos")]
+    cuenta = {}
+    for r in db.filas("""SELECT estado, ciudad, COUNT(*) AS n FROM propiedades
+                         WHERE activa = 1 GROUP BY estado, ciudad"""):
+        t = f"{r['estado'] or ''} {r['ciudad'] or ''}".lower()
+        c = next((nombre for nombre, rx in reglas if re.search(rx, t)), "Barquisimeto")
+        cuenta[c] = cuenta.get(c, 0) + r["n"]
+    for c, n in sorted(cuenta.items(), key=lambda x: -x[1]):
+        print(f"  {c:14} {n}")
     try:
         v = db.fila("""SELECT COUNT(*) AS n, COUNT(DISTINCT visitante) AS personas,
                               COUNT(DISTINCT propiedad_id) AS fichas FROM visitas""")
