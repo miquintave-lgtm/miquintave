@@ -310,7 +310,7 @@ function clasificar(r){
   if(/terreno|parcela|lote/.test(t))return {cat:"Residencial",type:"Terreno"};
   if(/anexo|^habitacion$/.test(t))return {cat:"Residencial",type:"Otro"};
   const x=estilo+" "+tit; // tipo general (p. ej. "habitacional"): se deduce del título
-  if(/apartamento|\bapto|pent ?house|\bph\b|estudio/.test(x))return {cat:"Residencial",type:"Apartamento"};
+  if(/apartamento|\bapto|pent.?house|\bph\b|estudio/.test(x))return {cat:"Residencial",type:"Apartamento"};
   if(/\bcasa|quinta|town ?house|residencia|chalet|caba[nñ]a/.test(x))return {cat:"Residencial",type:"Casa"};
   if(/terreno|parcela|\blote/.test(x))return {cat:"Residencial",type:"Terreno"};
   return {cat:"Residencial",type:"Otro"};
