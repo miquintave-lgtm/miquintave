@@ -33,6 +33,21 @@ def resumen(db):
                                 COUNT(DISTINCT NULLIF(TRIM(agente_telefono), '')) AS telefonos
                          FROM propiedades WHERE activa = 1 GROUP BY portal"""):
         print(f"  {r['portal']:12} agentes {r['nombres']}  teléfonos {r['telefonos']}")
+    print("activas por estado:")
+    for r in db.filas("""SELECT LOWER(COALESCE(estado, '?')) AS e, COUNT(*) AS n FROM propiedades
+                         WHERE activa = 1 GROUP BY LOWER(COALESCE(estado, '?')) ORDER BY n DESC"""):
+        print(f"  {r['e']:25} {r['n']}")
+    try:
+        v = db.fila("""SELECT COUNT(*) AS n, COUNT(DISTINCT visitante) AS personas,
+                              COUNT(DISTINCT propiedad_id) AS fichas FROM visitas""")
+        print(f"visitas a fichas: {v['n']}  visitantes distintos {v['personas']}  propiedades vistas {v['fichas']}")
+        for r in db.filas("""SELECT SUBSTR(fecha, 1, 10) AS d, COUNT(*) AS n, COUNT(DISTINCT visitante) AS p
+                             FROM visitas GROUP BY SUBSTR(fecha, 1, 10) ORDER BY d"""):
+            print(f"  {r['d']}: {r['n']} visitas, {r['p']} visitantes")
+        for r in db.filas("SELECT origen, dispositivo, COUNT(*) AS n FROM visitas GROUP BY origen, dispositivo ORDER BY n DESC"):
+            print(f"  origen {r['origen']} / {r['dispositivo']}: {r['n']}")
+    except Exception as e:
+        print("visitas: no se pudo leer", e)
     print("últimos eventos:")
     for e in db.filas("SELECT tipo, COUNT(*) AS n FROM eventos WHERE fecha >= ? GROUP BY tipo",
                       (recolectar.ahora()[:10],)):
