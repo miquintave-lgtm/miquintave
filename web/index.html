@@ -296,7 +296,7 @@ function amenidades(c){
 const CIUDADES={Barquisimeto:{c:[10.06,-69.33],e:"Lara"},Acarigua:{c:[9.555,-69.205],e:"Portuguesa"},Valencia:{c:[10.19,-68.0],e:"Carabobo"},Caracas:{c:[10.49,-66.87],e:"Distrito Capital"},Maracaibo:{c:[10.66,-71.63],e:"Zulia"},Maracay:{c:[10.25,-67.6],e:"Aragua"},Miranda:{c:[10.38,-66.6],e:"Miranda",r:0.8}};
 function ciudadDe(r){const t=((r.estado||"")+" "+(r.ciudad||"")).toLowerCase();if(/portuguesa|acarigua|araure/.test(t))return"Acarigua";if(/carabobo|valencia|naguanagua|san diego/.test(t))return"Valencia";if(/zulia|maracaibo/.test(t))return"Maracaibo";if(/aragua|maracay|turmero/.test(t))return"Maracay";if(/distrito|caracas|chacao|baruta|hatillo|petare/.test(t))return"Caracas";if(/miranda|los teques|guarenas|guatire|higuerote|carrizal|san antonio de los altos/.test(t))return"Miranda";if(/distrito|miranda|caracas|chacao|baruta|hatillo/.test(t))return"Caracas";return"Barquisimeto"}
 // Categorías simples: Residencial (Casa, Apartamento, Terreno, Otro) y Comercial (Local, Oficina, Galpón, Terreno, Otro)
-const TIPOS={Residencial:["Casa","Apartamento","Terreno","Otro"],Comercial:["Local","Oficina","Galpón","Terreno","Otro"]};
+const TIPOS={Todos:["Casa","Apartamento","Terreno","Local","Oficina","Galpón","Otro"],Residencial:["Casa","Apartamento","Terreno","Otro"],Comercial:["Local","Oficina","Galpón","Terreno","Otro"]};
 function clasificar(r){
   const t=(r.tipo||"").toLowerCase();
   let c={};try{c=typeof r.caracteristicas==="string"?JSON.parse(r.caracteristicas||"{}"):(r.caracteristicas||{})}catch(e){}
@@ -356,7 +356,7 @@ async function cargarFotos(p){
 const TIERS=["Sin verificar","Nivel 1 · Documento revisado","Nivel 2 · Visita en sitio","Nivel 3 · Fotos y medidas Mi QuintaVe"];
 const fmt=n=>"US$ "+n.toLocaleString("es-VE");
 const priceHTML=p=>p.op==="alquiler"?`${fmt(p.price)}<small> /mes</small>`:fmt(p.price);
-const state={cat:"Residencial",op:"venta",city:"Barquisimeto",onlyV:false,type:"todos",hl:null,q:""};
+const state={cat:"Todos",op:"venta",city:"Barquisimeto",onlyV:false,type:"todos",hl:null,q:""};
 
 function photo(p,variant=0){
   if(p.img) return `<img src="${p.img}" alt="Foto de ${p.type.toLowerCase()} en ${p.zone}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
@@ -429,7 +429,7 @@ function pintarMapa(list){
 }
 function filtered(){
   const q=state.q.trim().toLowerCase();
-  return P.filter(p=>p.cat===state.cat&&p.op===state.op&&p.city===state.city&&(!state.onlyV||p.v>0)&&(state.type==="todos"||p.type===state.type)&&(!q||(p.zone+" "+p.addr).toLowerCase().includes(q)));
+  return P.filter(p=>(state.cat==="Todos"||p.cat===state.cat)&&p.op===state.op&&p.city===state.city&&(!state.onlyV||p.v>0)&&(state.type==="todos"||p.type===state.type)&&(!q||(p.zone+" "+p.addr).toLowerCase().includes(q)));
 }
 function viewResults(){
   const list=filtered();
@@ -442,7 +442,7 @@ function viewResults(){
     <label class="tog"><input type="checkbox" id="f-v" ${state.onlyV?"checked":""}> Solo verificadas</label>
     ${state.q?`<button class="chip" style="color:var(--ink);border-color:var(--line);background:var(--surface)" id="f-clear">“${state.q}” ✕</button>`:""}
    </div>
-   <p class="count num">${list.length} ${list.length===1?"propiedad":"propiedades"}${list.length>120?" (se muestran 120; usa los filtros)":""} · ${state.cat.toLowerCase()}${state.type!=="todos"?" · "+state.type.toLowerCase():""} ${state.op==="venta"?"en venta":"en renta"} en ${state.city}</p>
+   <p class="count num">${list.length} ${list.length===1?"propiedad":"propiedades"}${list.length>120?" (se muestran 120; usa los filtros)":""} ${state.cat!=="Todos"?"· "+state.cat.toLowerCase():""}${state.type!=="todos"?" · "+state.type.toLowerCase():""} ${state.op==="venta"?"en venta":"en renta"} en ${state.city}</p>
    <div class="grid">${list.slice(0,120).map(card).join("")||`<p>No hay resultados con esos filtros. Prueba quitar “Solo verificadas” o cambiar el tipo.</p>`}</div>
   </div><div class="mapbox">${mapSVG(list)}</div></div>`;
 }
