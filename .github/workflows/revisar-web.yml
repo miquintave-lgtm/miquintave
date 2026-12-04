@@ -1,0 +1,32 @@
+# Revisa que nadie suba por error una copia vieja de la página.
+# Si falta alguna función que ya está en vivo, el cambio queda en rojo y no debe unirse.
+name: Revisar página web
+on:
+  pull_request:
+    paths: ["web/**"]
+  push:
+    branches: [main]
+    paths: ["web/**"]
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Funciones que no se pueden perder
+        run: |
+          falta=0
+          while IFS='|' read -r marca nombre; do
+            case "$marca" in ""|\#*) continue;; esac
+            if ! grep -qF -- "$marca" web/index.html; then echo "::error::Falta $nombre ($marca). ¿Se subió una copia vieja de web/index.html?"; falta=1; fi
+          done < web/funciones-requeridas.txt
+          exit $falta
+      - name: Revisar que el JavaScript no tenga errores
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys
+          s = open("web/index.html").read()
+          for i, js in enumerate(re.findall(r"<script>(.*?)</script>", s, re.S)):
+              open(f"/tmp/js{i}.js", "w").write(js)
+              r = subprocess.run(["node", "--check", f"/tmp/js{i}.js"])
+              if r.returncode: sys.exit(1)
+          PY
