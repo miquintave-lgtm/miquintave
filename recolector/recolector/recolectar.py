@@ -77,6 +77,20 @@ def descargar_fotos(db, http, almacen, pid, urls, limite=None):
     return hechas
 
 
+def quitar_fotos_viejas(db, almacen, pid, urls_actuales):
+    """Borra del almacén y de la tabla las fotos que el anuncio ya no trae (o que cambiaron de versión),
+    para que el espacio en R2 no crezca cuando un portal cambia sus direcciones de fotos."""
+    actuales = set(urls_actuales)
+    viejas = [r for r in db.filas("SELECT url_origen, archivo FROM fotos WHERE propiedad_id = ?", (pid,))
+              if r["url_origen"] not in actuales]
+    if not viejas:
+        return 0
+    almacen.borrar([r["archivo"] for r in viejas if r["archivo"]])
+    for r in viejas:
+        db.ejecutar("DELETE FROM fotos WHERE propiedad_id = ? AND url_origen = ?", (pid, r["url_origen"]))
+    return len(viejas)
+
+
 def limpiar_fotos(db, almacen, portal):
     """Libera espacio: borra las fotos (menos la portada) de anuncios dados de baja hace días.
     Si el anuncio vuelve, las fotos se bajan de nuevo porque quedan sin archivo."""
@@ -134,7 +148,9 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                             (pid, inicio, db.js({"antes": previa["precio"], "ahora": res["precio"]})))
                 db.ejecutar("UPDATE propiedades SET precio = ? WHERE id = ?", (res["precio"], pid))
 
-            necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= config.REFRESCAR_FICHA_DIAS)
+            releer = config.RELEER_FICHAS_ANTES_DE.get(portal.nombre)
+            necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= config.REFRESCAR_FICHA_DIAS
+                              or bool(releer and (previa["ficha_leida"] or "") < releer))
             dias_pub = res.get("dias_publicada")
             if necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
                 try:
@@ -157,6 +173,8 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                         stats["nuevas"] += 1
                         db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'nueva', NULL)", (pid, inicio))
                     stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, f.get("fotos") or [])
+                    if almacen is not None and f.get("fotos"):
+                        quitar_fotos_viejas(db, almacen, pid, f["fotos"])
                 elif not previa:
                     continue  # no pudimos leerla y no la conocíamos: se intenta mañana
 
