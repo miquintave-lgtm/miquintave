@@ -22,3 +22,9 @@ GRANT SELECT (id, portal, url, titulo, descripcion, operacion, tipo, precio, mon
   ON propiedades TO anon, authenticated;
 GRANT SELECT (propiedad_id, posicion, archivo, ancho, alto) ON fotos TO anon, authenticated;
 GRANT INSERT ON visitas TO anon, authenticated
+;
+
+-- Historial de precio en la ficha (4 dic 2026): la web puede leer los eventos de altas y cambios de precio.
+DROP POLICY IF EXISTS lectura_publica ON eventos;
+CREATE POLICY lectura_publica ON eventos FOR SELECT TO anon, authenticated USING (tipo IN ('nueva', 'reaparecio', 'cambio_precio'));
+GRANT SELECT (propiedad_id, fecha, tipo, detalle) ON eventos TO anon, authenticated

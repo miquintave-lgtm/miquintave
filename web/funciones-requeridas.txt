@@ -1,0 +1,9 @@
+# Una línea por función que ya está en vivo: texto que debe aparecer en web/index.html | nombre.
+# Al agregar una función nueva a la página, agrega aquí su línea.
+const GA_ID="G-D4Y6GPPW41"|Google Analytics
+function clasificar(r)|Categorías Residencial / Comercial
+function registrarVisita(p)|Contador de visitas
+Foto cortesía de|Crédito de fotos
+Object.keys(CIUDADES).map(z=>|Botones de todas las ciudades en el inicio
+function calcularMedianas()|Precio comparado con la zona
+async function cargarHistorial(p)|Historial de precio

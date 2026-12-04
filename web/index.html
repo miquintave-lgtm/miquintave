@@ -132,9 +132,21 @@ section.block{padding-block:48px}
 .tier .lvl{font-family:var(--display);font-weight:700;font-size:18px;color:var(--ok)}
 .tier p{margin:0;font-size:14px}
 
+/* precio vs zona e historial */
+.vszona{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:15px}
+.vszona.bajo{border-left:4px solid #2f7d4f}.vszona.alto{border-left:4px solid #b5651d}
+table.hist{width:100%;border-collapse:collapse;font-size:14px}
+table.hist th,table.hist td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.hist td:last-child,table.hist th:last-child{text-align:right;white-space:nowrap}
 /* results */
 .results{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0;height:calc(100vh - 60px - 33px - env(safe-area-inset-top,0px))}
 .list{overflow:auto;padding:16px max(16px,env(safe-area-inset-left,0px)) 24px}
+.cats{display:flex;gap:22px;margin:0 0 10px}
+.cats button{background:none;border:0;color:#ffffffb3;font-weight:700;font-size:15px;padding:6px 0;border-bottom:3px solid transparent;cursor:pointer}
+.cats button.on{color:#fff;border-bottom-color:var(--mango)}
+.filters .seg{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px}
+.filters .seg button{padding:6px 14px;border-radius:999px;font-size:14px}
+.filters .seg button.on{background:var(--ink);color:#fff;box-shadow:none}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
 .filters select,.filters label.tog{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
 .filters label.tog{display:inline-flex;gap:6px;align-items:center}
@@ -238,6 +250,11 @@ section.block{padding-block:48px}
 footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);font-size:13px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Aviso de cookies (Google Analytics) */
+.cookies{position:fixed;left:16px;right:16px;bottom:16px;z-index:1000;max-width:560px;margin:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:14px}
+.cookies p{margin:0;flex:1}
+.cookies .btn{padding:8px 14px;white-space:nowrap}
 </style>
 
 </head>
@@ -289,6 +306,26 @@ function amenidades(c){
 }
 const CIUDADES={Barquisimeto:{c:[10.06,-69.33],e:"Lara"},Acarigua:{c:[9.555,-69.205],e:"Portuguesa"},Valencia:{c:[10.19,-68.0],e:"Carabobo"},Caracas:{c:[10.49,-66.87],e:"Distrito Capital"},Maracaibo:{c:[10.66,-71.63],e:"Zulia"},Maracay:{c:[10.25,-67.6],e:"Aragua"},Miranda:{c:[10.38,-66.6],e:"Miranda",r:0.8}};
 function ciudadDe(r){const t=((r.estado||"")+" "+(r.ciudad||"")).toLowerCase();if(/portuguesa|acarigua|araure/.test(t))return"Acarigua";if(/carabobo|valencia|naguanagua|san diego/.test(t))return"Valencia";if(/zulia|maracaibo/.test(t))return"Maracaibo";if(/aragua|maracay|turmero/.test(t))return"Maracay";if(/distrito|caracas|chacao|baruta|hatillo|petare/.test(t))return"Caracas";if(/miranda|los teques|guarenas|guatire|higuerote|carrizal|san antonio de los altos/.test(t))return"Miranda";if(/distrito|miranda|caracas|chacao|baruta|hatillo/.test(t))return"Caracas";return"Barquisimeto"}
+// Categorías simples: Residencial (Casa, Apartamento, Terreno, Otro) y Comercial (Local, Oficina, Galpón, Terreno, Otro)
+const TIPOS={Todos:["Casa","Apartamento","Terreno","Local","Oficina","Galpón","Otro"],Residencial:["Casa","Apartamento","Terreno","Otro"],Comercial:["Local","Oficina","Galpón","Terreno","Otro"]};
+function clasificar(r){
+  const t=(r.tipo||"").toLowerCase();
+  let c={};try{c=typeof r.caracteristicas==="string"?JSON.parse(r.caracteristicas||"{}"):(r.caracteristicas||{})}catch(e){}
+  const estilo=String(c.Estilo||"").toLowerCase(), tit=(r.titulo||"").toLowerCase();
+  if(/comercial|industrial|negocio|oficina|local|galp/.test(t)){
+    const sub=x=>/galp|dep[oó]sito|industrial|nave/.test(x)?"Galpón":/oficina|consultorio/.test(x)?"Oficina":/local/.test(x)?"Local":/terreno|parcela|lote/.test(x)?"Terreno":"";
+    return {cat:"Comercial",type:sub(estilo)||sub(tit)||(t==="industrial"?"Galpón":"Otro")};
+  }
+  if(/apartamento|penthouse|^ph$/.test(t))return {cat:"Residencial",type:"Apartamento"};
+  if(/casa|townhouse|quinta/.test(t))return {cat:"Residencial",type:"Casa"};
+  if(/terreno|parcela|lote/.test(t))return {cat:"Residencial",type:"Terreno"};
+  if(/anexo|^habitacion$/.test(t))return {cat:"Residencial",type:"Otro"};
+  const x=estilo+" "+tit; // tipo general (p. ej. "habitacional"): se deduce del título
+  if(/apartamento|\bapto|pent.?house|\bph\b|estudio/.test(x))return {cat:"Residencial",type:"Apartamento"};
+  if(/\bcasa|quinta|town ?house|residencia|chalet|caba[nñ]a/.test(x))return {cat:"Residencial",type:"Casa"};
+  if(/terreno|parcela|\blote/.test(x))return {cat:"Residencial",type:"Terreno"};
+  return {cat:"Residencial",type:"Otro"};
+}
 const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House"};
 async function cargar(){
   const cols="id,portal,url,titulo,descripcion,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id";
@@ -302,19 +339,65 @@ async function cargar(){
     if(r.grupo_id){if(grupos.has(r.grupo_id))continue;grupos.add(r.grupo_id)}
     const city=ciudadDe(r);
     const zone=esc(r.sector||cap((r.ciudad||"").toLowerCase())||city);
-    const tipo=esc(cap(r.tipo||"Propiedad"));
+    const {cat,type:tipo}=clasificar(r);
     const m2=Math.round(r.m2_construccion||r.m2_terreno||0);
     const id=++n;
     let h=0;for(const ch of r.id)h=(h*31+ch.charCodeAt(0))%360;
-    P.push({id,pid:r.id,op:r.operacion==="alquiler"?"alquiler":"venta",type:tipo,price:Math.round(r.precio),
+    P.push({id,pid:r.id,op:r.operacion==="alquiler"?"alquiler":"venta",cat,type:tipo,price:Math.round(r.precio),
       beds:r.habitaciones||0,baths:r.banos||0,m2,park:r.estacionamientos||0,city,zone,
       addr:esc([...new Set([r.direccion,r.sector,cap((r.ciudad||"").toLowerCase())].filter(Boolean))].join(", ")||"Dirección no indicada en el anuncio"),
       lat:r.lat,lon:r.lon,v:0,agent:0,hue:h,am:amenidades(r.caracteristicas),doc:"Sin verificar",days:0,
       titulo:esc(r.titulo||""),summary:esc((r.descripcion||"").slice(0,1500)),
-      img:portada[r.id]?fotoURL(portada[r.id]):"",src:esc(r.url||""),portal:PORTAL_NOMBRE[r.portal]||esc(r.portal)});
+      since:r.primera_vez_visto||"",img:portada[r.id]?fotoURL(portada[r.id]):"",src:esc(r.url||""),portal:PORTAL_NOMBRE[r.portal]||esc(r.portal)});
   }
   P.sort((a,b)=>(b.img?1:0)-(a.img?1:0));
   P.forEach((p,i)=>p.id=i+1);
+  calcularMedianas();
+}
+// ===== Precio comparado con la zona (mediana de US$/m², como hace Suelo) =====
+// Se agrupa por ciudad + zona + operación + tipo. Si la zona tiene pocos anuncios, se compara con la ciudad.
+const MED={};
+const mediana=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+const ppm=p=>p.m2>=15&&p.price>0?p.price/p.m2:0;
+function calcularMedianas(){
+  const g={};
+  const add=(k,v)=>(g[k]=g[k]||[]).push(v);
+  for(const p of P){const v=ppm(p);if(!v)continue;
+    add(["z",p.city,p.zone,p.op,p.type].join("|"),v);
+    add(["c",p.city,p.op,p.type].join("|"),v);}
+  for(const k in g){const a=g[k];
+    // quita extremos (p. ej. alquileres publicados como venta) antes de calcular
+    const m0=mediana(a),lim=a.filter(v=>v>m0/4&&v<m0*4);
+    MED[k]={m:mediana(lim.length?lim:a),n:lim.length||a.length}}
+}
+function vsZona(p){
+  const v=ppm(p);if(!v)return null;
+  let r=MED[["z",p.city,p.zone,p.op,p.type].join("|")],donde=p.zone;
+  if(!r||r.n<5){r=MED[["c",p.city,p.op,p.type].join("|")];donde=p.city}
+  if(!r||r.n<5)return null;
+  const d=Math.round((v/r.m-1)*100);
+  if(Math.abs(d)>300)return null;
+  return {d,m:r.m,n:r.n,donde,tipo:p.type.toLowerCase()};
+}
+// ===== Historial de precio (eventos que guarda el recolector cada día) =====
+async function cargarHistorial(p){
+  if(p.hist)return p.hist;
+  try{p.hist=await api(`eventos?select=fecha,tipo,detalle&propiedad_id=eq.${encodeURIComponent(p.pid)}&order=fecha`)}catch(e){p.hist=[]}
+  return p.hist;
+}
+const fecha=s=>{const d=new Date(s);return isNaN(d)?"":d.toLocaleDateString("es-VE",{day:"numeric",month:"short",year:"numeric"})};
+const diasDesde=s=>{const d=new Date(s);return isNaN(d)?0:Math.max(0,Math.floor((Date.now()-d)/864e5))};
+function mercadoHTML(p,hist){
+  const z=vsZona(p);
+  const ini=p.since?fecha(p.since):"";
+  const cambios=(hist||[]).filter(e=>e.tipo==="cambio_precio").map(e=>{let d={};try{d=typeof e.detalle==="string"?JSON.parse(e.detalle):e.detalle||{}}catch(x){}return {f:e.fecha,antes:+d.antes,ahora:+d.ahora}}).filter(c=>c.antes>0&&c.ahora>0);
+  const primero=cambios.length?cambios[0].antes:p.price;
+  const filas=[[ini,"Vista por primera vez en "+p.portal,primero],...cambios.map(c=>[fecha(c.f),c.ahora<c.antes?"Bajó de precio":"Subió de precio",c.ahora])];
+  const dif=p.price-primero, pct=primero?Math.round(dif/primero*100):0;
+  const resumen=!ini?"":cambios.length?`En Mi QuintaVe desde el ${ini}, cuando pedía ${fmt(Math.round(primero))}. Hoy pide ${fmt(p.price)} (${pct>0?"+":""}${pct} %).`:`En Mi QuintaVe desde el ${ini} (${diasDesde(p.since)} días). Desde entonces no ha cambiado de precio.`;
+  return `${z?`<div class="vszona ${z.d<0?"bajo":z.d>0?"alto":""}"><b>${z.d===0?"En la mediana":Math.abs(z.d)+" % "+(z.d<0?"por debajo":"por encima")} del precio por m²</b> de ${z.tipo==="otro"?"propiedades":z.tipo+"s"} ${p.op==="venta"?"en venta":"en renta"} en ${z.donde} <span class="hint">(mediana ${fmt(Math.round(z.m))}/m², ${z.n} anuncios)</span></div>`:""}
+   ${resumen?`<h2 style="font-size:22px;margin-top:28px">Historial de precio</h2><p class="hint" style="margin:0 0 8px">${resumen}</p>
+   <table class="hist num"><thead><tr><th>Fecha</th><th>Evento</th><th>Precio</th></tr></thead><tbody>${filas.map(f=>`<tr><td>${f[0]}</td><td>${f[1]}</td><td>${fmt(Math.round(f[2]))}${p.op==="alquiler"?"/mes":""}</td></tr>`).join("")}</tbody></table>`:""}`;
 }
 // Contador de visitas de NUESTRA página (anónimo: un número al azar guardado en el navegador)
 function visitante(){try{let v=localStorage.getItem("mqv_vis");if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("mqv_vis",v)}return v}catch(e){return null}}
@@ -330,7 +413,7 @@ async function cargarFotos(p){
 const TIERS=["Sin verificar","Nivel 1 · Documento revisado","Nivel 2 · Visita en sitio","Nivel 3 · Fotos y medidas Mi QuintaVe"];
 const fmt=n=>"US$ "+n.toLocaleString("es-VE");
 const priceHTML=p=>p.op==="alquiler"?`${fmt(p.price)}<small> /mes</small>`:fmt(p.price);
-const state={op:"venta",city:"Barquisimeto",onlyV:false,type:"todos",hl:null,q:""};
+const state={cat:"Todos",op:"venta",city:"Barquisimeto",onlyV:false,type:"todos",hl:null,q:""};
 
 function photo(p,variant=0){
   if(p.img) return `<img src="${p.img}" alt="Foto de ${p.type.toLowerCase()} en ${p.zone}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">`;
@@ -345,7 +428,7 @@ function photo(p,variant=0){
 function badge(p){return p.v?`<span class="badge v">Verificado N${p.v}</span>`:`<span class="badge">Sin verificar</span>`}
 function card(p){
   const specs=p.beds?`<span><b>${p.beds}</b> hab</span><span><b>${p.baths}</b> baños</span><span><b>${p.m2}</b> m²</span>`:`<span>${p.type}</span><span><b>${p.m2}</b> m²</span>`;
-  return `<a class="card${state.hl===p.id?" hl":""}" href="#propiedad-${p.id}" data-id="${p.id}"><span class="ph">${photo(p)}${badge(p)}<span class="tag-op">${p.op==="venta"?"En venta":"En alquiler"}</span></span>
+  return `<a class="card${state.hl===p.id?" hl":""}" href="#propiedad-${p.id}" data-id="${p.id}"><span class="ph">${photo(p)}${badge(p)}<span class="tag-op">${p.op==="venta"?"En venta":"En renta"}</span></span>
   <div class="body"><div class="price num">${priceHTML(p)}</div><div class="specs num">${specs}</div><div class="addr">${p.addr}</div>${p.img?`<div class="credito">Foto cortesía de ${p.portal}</div>`:""}</div></a>`;
 }
 const skyline=`<svg class="skyline" viewBox="0 0 640 200" aria-hidden="true"><path fill="#fff" d="M0 200V150h40v-30h30v30h20V90h50v110h20V60h18l12-30 12 30h18v140h30v-70h60v70h20V110h40v90h30V70h40v130h40v-60h50v60h30V100h40v100z"/></svg>`;
@@ -356,6 +439,7 @@ function viewHome(){
    <div class="eyebrow" style="color:var(--mango)">Bienes raíces en Venezuela</div>
    <h1>Encuentra tu casa con confianza.</h1>
    <p>Casas y apartamentos en venta y alquiler en Venezuela. Cada propiedad con sello Verificado fue revisada por nuestro equipo.</p>
+   <div class="cats" role="group" aria-label="Categoría">${Object.keys(TIPOS).map(c=>`<button type="button" data-cat="${c}" class="${state.cat===c?"on":""}">${c}</button>`).join("")}</div>
    <form class="search" id="hs">
      <div class="seg" role="group" aria-label="Operación"><button type="button" data-op="venta" class="${state.op==="venta"?"on":""}">Comprar</button><button type="button" data-op="alquiler" class="${state.op==="alquiler"?"on":""}">Alquilar</button></div>
      <input id="hq" placeholder="Ciudad, urbanización o avenida" aria-label="Buscar" value="${state.q}">
@@ -402,19 +486,20 @@ function pintarMapa(list){
 }
 function filtered(){
   const q=state.q.trim().toLowerCase();
-  return P.filter(p=>p.op===state.op&&p.city===state.city&&(!state.onlyV||p.v>0)&&(state.type==="todos"||p.type===state.type)&&(!q||(p.zone+" "+p.addr).toLowerCase().includes(q)));
+  return P.filter(p=>(state.cat==="Todos"||p.cat===state.cat)&&p.op===state.op&&p.city===state.city&&(!state.onlyV||p.v>0)&&(state.type==="todos"||p.type===state.type)&&(!q||(p.zone+" "+p.addr).toLowerCase().includes(q)));
 }
 function viewResults(){
   const list=filtered();
   return `<div class="results"><div class="list">
    <div class="filters">
     <select id="f-city" aria-label="Ciudad">${Object.keys(CIUDADES).map(c=>`<option ${state.city===c?"selected":""}>${c}</option>`).join("")}</select>
-    <select id="f-op" aria-label="Operación"><option value="venta" ${state.op==="venta"?"selected":""}>En venta</option><option value="alquiler" ${state.op==="alquiler"?"selected":""}>En alquiler</option></select>
-    <select id="f-type" aria-label="Tipo">${["todos","Casa","Apartamento","Townhouse","Penthouse","Quinta","Anexo","Local comercial","Oficina","Terreno"].map(t=>`<option value="${t}" ${state.type===t?"selected":""}>${t==="todos"?"Todo tipo":t}</option>`).join("")}</select>
+    <div class="seg" role="group" aria-label="Categoría">${Object.keys(TIPOS).map(c=>`<button type="button" data-fcat="${c}" class="${state.cat===c?"on":""}">${c}</button>`).join("")}</div>
+    <div class="seg" role="group" aria-label="Operación"><button type="button" data-fop="venta" class="${state.op==="venta"?"on":""}">Venta</button><button type="button" data-fop="alquiler" class="${state.op==="alquiler"?"on":""}">Renta</button></div>
+    <select id="f-type" aria-label="Tipo">${["todos",...TIPOS[state.cat]].map(t=>`<option value="${t}" ${state.type===t?"selected":""}>${t==="todos"?"Todo tipo":t}</option>`).join("")}</select>
     <label class="tog"><input type="checkbox" id="f-v" ${state.onlyV?"checked":""}> Solo verificadas</label>
     ${state.q?`<button class="chip" style="color:var(--ink);border-color:var(--line);background:var(--surface)" id="f-clear">“${state.q}” ✕</button>`:""}
    </div>
-   <p class="count num">${list.length} ${list.length===1?"propiedad":"propiedades"}${list.length>120?" (se muestran 120; usa los filtros)":""} ${state.op==="venta"?"en venta":"en alquiler"} en ${state.city}</p>
+   <p class="count num">${list.length} ${list.length===1?"propiedad":"propiedades"}${list.length>120?" (se muestran 120; usa los filtros)":""} ${state.cat!=="Todos"?"· "+state.cat.toLowerCase():""}${state.type!=="todos"?" · "+state.type.toLowerCase():""} ${state.op==="venta"?"en venta":"en renta"} en ${state.city}</p>
    <div class="grid">${list.slice(0,120).map(card).join("")||`<p>No hay resultados con esos filtros. Prueba quitar “Solo verificadas” o cambiar el tipo.</p>`}</div>
   </div><div class="mapbox">${mapSVG(list)}</div></div>`;
 }
@@ -428,10 +513,11 @@ function viewDetail(id){
    <div class="crumbs"><a href="#resultados">${p.city}</a> › ${p.zone} › ${p.type}</div>
    <div id="galeria">${p.img?`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div><div class="credito" style="margin-top:6px">Foto cortesía de ${p.portal}</div>`:`<div class="gallery one"><span class="ph">${photo(p)}${badge(p)}</span></div>`}</div>
    <div class="detail"><div>
-    <div class="eyebrow">${p.type} ${p.op==="venta"?"en venta":"en alquiler"}</div>
+    <div class="eyebrow">${p.type} · ${p.cat} · ${p.op==="venta"?"en venta":"en renta"}</div>
     <h1 class="num" style="margin:6px 0">${priceHTML(p)}</h1>
     <div style="color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center">${p.addr}${p.addr.includes(p.city)?"":", "+p.city} <a class="maplink" href="https://www.google.com/maps/search/?api=1&query=${p.lat!=null?p.lat+","+p.lon:encodeURIComponent((p.addr.startsWith("Dirección no")?"":p.addr+", ")+(p.zone==="Barquisimeto"?"":p.zone+", ")+p.city+", "+(CIUDADES[p.city]||{}).e+", Venezuela")}" target="_blank" rel="noopener">Ver en Google Maps ↗</a></div>${p.src&&p.addr.startsWith("Dirección no")?`<div class="hint">El anuncio no indica la dirección; el mapa muestra solo la ciudad.</div>`:""}
     <div class="facts num">${facts.map(f=>`<div><b>${f[0]}</b><span>${f[1]}</span></div>`).join("")}</div>
+    <div id="mercado">${mercadoHTML(p,p.hist)}</div>
     <div class="verif"><h3>${p.v?`Verificado · ${TIERS[p.v]}`:"Esta propiedad aún no está verificada"}</h3>
      <ul>${checks.map(c=>`<li class="${c[1]?"":"no"}">${c[0]}</li>`).join("")}</ul>
      <p class="hint" style="margin:10px 0 0">${p.src?"Tomada de un anuncio público. Aún no la hemos revisado.":`Documento: ${p.doc}. Última revisión: hace ${Math.min(p.days,7)} días.`}</p></div>
@@ -516,7 +602,7 @@ function render(){
   document.querySelectorAll("nav.main a").forEach(a=>a.classList.toggle("on",h==="resultados"&&a.dataset.op===state.op));
   bind();
   if(h==="resultados") pintarMapa(filtered());
-  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
+  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
 function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.find(x=>"propiedad-"+x.id===location.hash.slice(1));const v=Math.max(0,Math.min(100,+i.value||0));document.getElementById("ini-out").innerHTML=`Inicial: <b>${fmt(Math.round(p.price*v/100))}</b> · Resto: <b>${fmt(Math.round(p.price*(100-v)/100))}</b>`}
 function bind(){
@@ -527,7 +613,9 @@ function bind(){
   document.querySelectorAll("[data-city]").forEach(c=>c.onclick=()=>{state.city=c.dataset.city;state.q=""});
   const on=(id,ev,fn)=>{const el=document.getElementById(id);if(el)el[ev]=fn};
   on("f-city","onchange",e=>{state.city=e.target.value;state.q="";render()});
-  on("f-op","onchange",e=>{state.op=e.target.value;render()});
+  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{state.cat=b.dataset.cat;state.type="todos";document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("on",x===b))});
+  document.querySelectorAll("[data-fcat]").forEach(b=>b.onclick=()=>{state.cat=b.dataset.fcat;state.type="todos";render()});
+  document.querySelectorAll("[data-fop]").forEach(b=>b.onclick=()=>{state.op=b.dataset.fop;render()});
   on("f-type","onchange",e=>{state.type=e.target.value;render()});
   on("f-v","onchange",e=>{state.onlyV=e.target.checked;render()});
   on("f-clear","onclick",()=>{state.q="";render()});
@@ -549,9 +637,60 @@ document.querySelectorAll("nav.main a[data-op]").forEach(a=>a.addEventListener("
 addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 function setPal(p){document.documentElement.dataset.pal=p;document.querySelectorAll(".palsw button").forEach(b=>b.classList.toggle("on",b.dataset.pal===p));try{localStorage.setItem("pal",p)}catch(e){}}
 document.querySelectorAll(".palsw button").forEach(b=>b.onclick=()=>setPal(b.dataset.pal));
+
+// ===== Métricas: Google Analytics 4 =====
+// Pega aquí el ID de medición de GA4 (empieza por G-). Vacío = no se carga nada.
+const GA_ID="G-D4Y6GPPW41";
+function ga(ev,params){try{if(window.gtag)gtag("event",ev,params||{})}catch(e){}}
+function iniciarGA(){
+  if(!GA_ID)return;
+  window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};
+  gtag("js",new Date());
+  gtag("config",GA_ID,{send_page_view:false});
+  const sc=document.createElement("script");sc.async=true;sc.src="https://www.googletagmanager.com/gtag/js?id="+GA_ID;document.head.appendChild(sc);
+  let visto=false;try{visto=localStorage.getItem("mqv_cookies")==="ok"}catch(e){}
+  if(!visto){const d=document.createElement("div");d.className="cookies";d.setAttribute("role","status");
+    d.innerHTML='<p>Usamos cookies de Google Analytics para saber cuántas personas nos visitan y qué les interesa. No vendemos tus datos.</p><button type="button" class="btn primary">Entendido</button>';
+    d.querySelector("button").onclick=()=>{try{localStorage.setItem("mqv_cookies","ok")}catch(e){}d.remove()};document.body.appendChild(d)}
+}
+function vistaGA(){
+  const h=location.hash.slice(1)||"inicio";
+  const tipo=h.startsWith("propiedad-")?"propiedad":h.startsWith("agente-")?"agente":h;
+  ga("page_view",{page_title:tipo,page_location:location.href,page_path:"/"+(tipo==="propiedad"||tipo==="agente"?tipo:h)});
+  const m=h.match(/^propiedad-(\d+)$/);const p=m&&P.find(x=>x.id===+m[1]);
+  if(p)ga("ver_propiedad",{ciudad:p.city,zona:p.zone,operacion:p.op,tipo:p.type,precio:p.price,portal:p.portal||"",verificada:p.v?"si":"no"});
+  if(h==="resultados")ga("ver_resultados",{ciudad:state.city,operacion:state.op,tipo:state.type,busqueda:state.q||""});
+}
+// Clics importantes (un solo escuchador para toda la página)
+document.addEventListener("click",e=>{const t=e.target.closest("a,button,.pin,.city,.chip");if(!t)return;
+  const h=location.hash.slice(1);const m=h.match(/^propiedad-(\d+)$/);const p=m&&P.find(x=>x.id===+m[1]);
+  const base=p?{ciudad:p.city,operacion:p.op,tipo:p.type,precio:p.price,portal:p.portal||""}:{};
+  const txt=(t.textContent||"").trim();
+  if(t.matches("a[href^='http']")&&/^Ver anuncio en/.test(txt))ga("clic_portal_original",base);
+  else if(t.matches("a.maplink"))ga("clic_google_maps",base);
+  else if(t.matches("[data-copy]"))ga("copiar_telefono",base);
+  else if(t.id==="visit")ga("pedir_visita",base);
+  else if(t.matches(".btn.wa"))ga("clic_whatsapp",{pagina:h});
+  else if(t.matches(".chip[data-z]"))ga("elegir_zona",{zona:t.dataset.z});
+  else if(t.matches("[data-city]"))ga("elegir_ciudad",{ciudad:t.dataset.city});
+  else if(t.matches(".seg button,nav.main a[data-op]"))ga("elegir_operacion",{operacion:t.dataset.op});
+  else if(t.matches("a[href='#publicar']"))ga("ir_a_publicar",{desde:h||"inicio"});
+  else if(t.id==="next")ga("publicar_paso",{paso:step+1});
+  else if(t.matches("a[href^='#agente-']"))ga("ver_agente",base);
+  else if(t.matches(".card")&&h==="resultados")ga("clic_tarjeta",{ciudad:state.city,operacion:state.op});
+},true);
+document.addEventListener("submit",e=>{if(e.target.id==="hs"){const q=(document.getElementById("hq")||{}).value||"";ga("search",{search_term:q.trim().slice(0,80)})}},true);
+document.addEventListener("change",e=>{const id=e.target.id;
+  if(id==="f-city")ga("filtro",{campo:"ciudad",valor:e.target.value});
+  else if(id==="f-op")ga("filtro",{campo:"operacion",valor:e.target.value});
+  else if(id==="f-type")ga("filtro",{campo:"tipo",valor:e.target.value});
+  else if(id==="f-v")ga("filtro",{campo:"solo_verificadas",valor:e.target.checked?"si":"no"});
+},true);
+addEventListener("hashchange",()=>{if(CARGADO)vistaGA()});
+iniciarGA();
 setPal("marino");
 render();
-cargar().then(()=>{CARGADO=true;render()}).catch(e=>{ERROR_CARGA=e.message;render()});
+cargar().then(()=>{CARGADO=true;render();vistaGA()}).catch(e=>{ERROR_CARGA=e.message;render()});
 </script>
 </body>
 </html>
