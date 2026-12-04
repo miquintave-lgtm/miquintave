@@ -58,6 +58,19 @@ def resumen(db):
             print(f"  origen {r['origen']} / {r['dispositivo']}: {r['n']}")
     except Exception as e:
         print("visitas: no se pudo leer", e)
+    if db.pg:
+        t = db.fila("SELECT pg_database_size(current_database()) AS b")
+        print(f"base de datos: {t['b'] / 1e6:.1f} MB (límite gratis Supabase 500 MB)")
+        for r in db.filas("""SELECT relname AS t, pg_total_relation_size(relid) AS b FROM pg_catalog.pg_statio_user_tables
+                             ORDER BY b DESC LIMIT 8"""):
+            print(f"  tabla {r['t']:18} {r['b'] / 1e6:.1f} MB")
+    f = db.fila("""SELECT COUNT(*) AS n, SUM(f.bytes) AS b FROM fotos f JOIN propiedades p ON p.id = f.propiedad_id
+                   WHERE f.archivo IS NOT NULL AND p.activa = 0""")
+    print(f"fotos de anuncios dados de baja: {f['n']} ({(f['b'] or 0) / 1e6:.1f} MB)")
+    print("eventos por día:")
+    for e in db.filas("""SELECT SUBSTR(fecha, 1, 10) AS d, tipo, COUNT(*) AS n FROM eventos
+                         GROUP BY SUBSTR(fecha, 1, 10), tipo ORDER BY d, tipo"""):
+        print(f"  {e['d']} {e['tipo']}: {e['n']}")
     print("últimos eventos:")
     for e in db.filas("SELECT tipo, COUNT(*) AS n FROM eventos WHERE fecha >= ? GROUP BY tipo",
                       (recolectar.ahora()[:10],)):
