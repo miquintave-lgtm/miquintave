@@ -75,7 +75,9 @@ class Century21(Portal):
         e = d["entity"]
         fotos = []
         for f in d.get("fotos") or []:
-            u = f.get("large3") or f.get("large2") or f.get("large")
+            # largeSMA: tamaño completo que Century 21 sirve sin marca de agua (decisión de Alberto, 4 dic 2026).
+            # El crédito "Foto cortesía de Century 21 Venezuela" se sigue mostrando debajo de cada foto.
+            u = f.get("largeSMA") or f.get("large3") or f.get("large2") or f.get("large")
             if u and u not in fotos:
                 fotos.append(u)
         carac = {}
