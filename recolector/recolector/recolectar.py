@@ -1,7 +1,7 @@
 """Corrida diaria de un portal: altas, bajas, cambios de precio, fichas, fotos e historial."""
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import config, fotos
 from .db import DB
@@ -23,6 +23,18 @@ def dias_desde(iso):
     if not iso:
         return 10 ** 6
     return (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).days
+
+
+def segundos_hasta(hora_utc):
+    """Segundos que faltan para la próxima vez que el reloj UTC marque hora_utc ("HH:MM")."""
+    if not hora_utc:
+        return 10 ** 9
+    h, m = (int(x) for x in hora_utc.split(":"))
+    ya = datetime.now(timezone.utc)
+    fin = ya.replace(hour=h, minute=m, second=0, microsecond=0)
+    if fin <= ya:
+        fin += timedelta(days=1)
+    return int((fin - ya).total_seconds())
 
 
 def guardar_ficha(db, pid, portal, id_portal, f, momento):
@@ -134,14 +146,14 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     vistos = set()
     completa = True
     t0 = time.monotonic()
-    limite = config.LIMITE_MINUTOS.get(portal.nombre, 300) * 60
+    limite = min(config.LIMITE_MINUTOS.get(portal.nombre, 300) * 60, segundos_hasta(config.HORA_FIN_UTC))
     nota_tiempo = None
 
     try:
         for res in portal.listar(http):
             if time.monotonic() - t0 > limite:
                 completa = False
-                nota_tiempo = f"cortada por tiempo ({limite // 60} min); sigue mañana"
+                nota_tiempo = f"cortada por tiempo ({limite // 60} min o la hora tope {config.HORA_FIN_UTC} UTC); sigue mañana"
                 log.warning("%s: %s", portal.nombre, nota_tiempo)
                 break
             if not res["zona_ok"]:

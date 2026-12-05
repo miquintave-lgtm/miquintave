@@ -77,6 +77,10 @@ def zonas(portal):
 # y al día siguiente sigue donde quedó (las propiedades ya leídas no se vuelven a leer).
 # Desde 5 dic 2026 cada portal corre en su propio trabajo de GitHub Actions, en paralelo (máx. 6 h cada uno).
 LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "300")), "century21": int(os.getenv("LIMITE_C21", "300"))}
+# Hora (UTC) en que los portales dejan de recolectar, pase lo que pase, para que la corrida termine
+# antes de las 6:30 a. m. de Venezuela (decisión de Alberto, 5 dic 2026: ventana 12:30 a 6:30 a. m. VET).
+# 10:00 UTC = 6:00 a. m. VET; deja ~30 min para bajas, limpieza y el trabajo de cierre. Vacío = sin hora tope.
+HORA_FIN_UTC = os.getenv("HORA_FIN_UTC", "10:00")
 
 # Seguridad para no marcar como "eliminadas" propiedades por un fallo del portal:
 # solo se marcan bajas si esta corrida vio al menos este % de las activas de la corrida anterior.
