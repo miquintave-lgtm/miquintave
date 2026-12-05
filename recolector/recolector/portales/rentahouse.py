@@ -27,7 +27,7 @@ class RentAHouse(Portal):
     def listar(self, http):
         for estado, ciudades in config.zonas("rentahouse").items():
             vistos = set()
-            for pagina in range(1, 300):
+            for pagina in range(1, 1000):  # Caracas pasa de 430 páginas (antes el tope de 299 dejaba fuera ~1.500)
                 url = (f"{BASE}/propiedades_ubicadas_en_{estado}_st.html"
                        f"?orderBy=entryTimestamp%20desc&page={pagina}")
                 r = http.get(url)

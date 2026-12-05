@@ -24,9 +24,15 @@ concurrency:
   group: recolectar
   cancel-in-progress: false
 jobs:
-  recolectar:
+  # Cada portal en su propio trabajo, al mismo tiempo (desde 5 dic 2026). Cada uno tiene hasta 6 h.
+  portales:
+    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.recortar_fotos }}
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        portal: [rentahouse, century21]
     defaults:
       run:
         working-directory: recolector
@@ -46,11 +52,38 @@ jobs:
           if [ -z "$DATABASE_URL" ]; then echo "Falta el secret DATABASE_URL"; exit 1; fi
           if [ -z "$R2_ACCOUNT_ID" ]; then echo "Aviso: sin R2, la corrida no guardará fotos"; fi
       - run: pip install -r requirements.txt
-      - name: Recolectar
+      - name: Recolectar ${{ matrix.portal }}
         run: |
-          ARGS=""
+          ARGS="--portal ${{ matrix.portal }}"
+          if [ -n "${{ github.event.inputs.prueba }}" ]; then ARGS="$ARGS --prueba ${{ github.event.inputs.prueba }}"; fi
+          if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
+          python -m recolector $ARGS
+
+  # Al final: recorta fotos, agrupa duplicados entre portales y muestra el resumen.
+  cierre:
+    needs: portales
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: recolector
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: miquintave-fotos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Cierre
+        run: |
+          ARGS="--cierre"
           if [ -n "${{ github.event.inputs.solo_resumen }}" ]; then ARGS="--resumen"; fi
-          if [ -n "${{ github.event.inputs.prueba }}" ]; then ARGS="--prueba ${{ github.event.inputs.prueba }}"; fi
           if [ -n "${{ github.event.inputs.recortar_fotos }}" ]; then ARGS="--recortar-fotos"; fi
           if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
           python -m recolector $ARGS

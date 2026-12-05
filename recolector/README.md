@@ -38,6 +38,8 @@ pip install -r requirements.txt
 python -m recolector --prueba 3     # prueba corta: 3 fichas por portal
 python -m recolector                # corrida completa (la primera tarda horas por las fotos)
 python -m recolector --resumen
+python -m recolector --portal century21   # solo un portal (sin duplicados ni resumen)
+python -m recolector --cierre             # recorta fotos, agrupa duplicados y muestra el resumen
 ```
 
 Sin configurar nada guarda todo en `datos/quintave.db` (SQLite) y `datos/fotos/`.
@@ -46,4 +48,6 @@ Con estas variables usa la nube:
 - `DATABASE_URL`: cadena de conexión de Supabase (Project Settings → Database → Connection string, modo "Session").
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`: Cloudflare R2.
 
-La corrida diaria automática está en `.github/workflows/recolectar.yml` (GitHub Actions, 5:00 a. m. hora de Venezuela).
+La corrida diaria automática está en `.github/workflows/recolectar.yml` (GitHub Actions, 3:00 a. m. hora de Venezuela).
+Desde el 5 dic 2026 cada portal corre en su propio trabajo, en paralelo (hasta 300 min cada uno), y al final
+un trabajo de cierre agrupa duplicados y muestra el resumen. Desde ese día se recorren todos los estados de Venezuela.
