@@ -40,12 +40,29 @@ ZONAS = {
     "zulia": ["maracaibo", "san-francisco"],
     "aragua": ["maracay", "turmero", "girardot", "mario-briceno-iragorry", "santiago-marino"],
     "miranda-resto": [],  # lista vacía = todo el estado
+    # Desde 5 dic 2026 (decisión de Alberto: todo el país de una vez): estados completos.
+    "nueva-esparta": [],
+    "falcon": [],
+    "anzoategui": [],
+    "tachira": [],
+    "yaracuy": [],
+    "merida": [],
+    "la-guaira": [],
+    "monagas": [],
+    "trujillo": [],
+    "barinas": [],
+    "sucre": [],
+    "bolivar": [],
+    "guarico": [],
+    "cojedes": [],
+    "apure": [],
 }
 
 # Cada portal nombra algunos estados distinto; None = ese portal no se recorre en ese estado.
 # (Rent-A-House pone toda Caracas, incluso Chacao y Baruta, en "distrito-metropolitano".)
 ESTADOS_PORTAL = {
-    "rentahouse": {"distrito-capital": "distrito-metropolitano", "miranda": None, "miranda-resto": "miranda"},
+    "rentahouse": {"distrito-capital": "distrito-metropolitano", "miranda": None, "miranda-resto": "miranda",
+                   "la-guaira": "vargas"},
     "century21": {"miranda": None, "miranda-resto": "miranda"},
 }
 
@@ -58,7 +75,8 @@ def zonas(portal):
 
 # Tiempo máximo por portal en cada corrida (minutos). Si se pasa, la corrida se corta sin marcar bajas
 # y al día siguiente sigue donde quedó (las propiedades ya leídas no se vuelven a leer).
-LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "230")), "century21": int(os.getenv("LIMITE_C21", "70"))}
+# Desde 5 dic 2026 cada portal corre en su propio trabajo de GitHub Actions, en paralelo (máx. 6 h cada uno).
+LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "300")), "century21": int(os.getenv("LIMITE_C21", "300"))}
 
 # Seguridad para no marcar como "eliminadas" propiedades por un fallo del portal:
 # solo se marcan bajas si esta corrida vio al menos este % de las activas de la corrida anterior.

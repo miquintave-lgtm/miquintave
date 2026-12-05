@@ -3,6 +3,9 @@
   python -m recolector --portal rentahouse # solo un portal
   python -m recolector --prueba 5          # prueba rápida: máximo 5 fichas por portal
   python -m recolector --resumen           # solo muestra el resumen
+  python -m recolector --cierre            # recorta fotos, agrupa duplicados y muestra el resumen (sin recolectar)
+Con --portal solo se recolecta ese portal (sin duplicados ni resumen): así GitHub Actions corre
+cada portal en paralelo y al final un trabajo de cierre hace lo demás.
 """
 import argparse
 import logging
@@ -35,6 +38,22 @@ def resumen(db):
         print(f"  {r['portal']:12} agentes {r['nombres']}  teléfonos {r['telefonos']}")
     print("activas por ciudad (como en la página):")
     import re
+    import unicodedata
+
+    def sin_tilde(x):
+        return "".join(ch for ch in unicodedata.normalize("NFD", (x or "").lower()) if unicodedata.category(ch) != "Mn")
+    # Igual que ESTADOS_NUEVOS en web/index.html: primero por estado, al final por nombre de ciudad.
+    nuevos = [("Margarita", "nueva esparta|margarita", "porlamar|pampatar|juan griego|la asuncion"),
+              ("Falcón", "falcon", r"punto fijo|coro\b|tucacas|chichiriviche"),
+              ("Anzoátegui", "anzoategui", "lecheria|puerto la cruz|barcelona|el tigre"),
+              ("Táchira", "tachira", "san cristobal"), ("Mérida", "merida", "merida"),
+              ("Yaracuy", "yaracuy", "san felipe"),
+              ("La Guaira", "la guaira|vargas", "catia la mar|macuto|caraballeda|naiguata"),
+              ("Monagas", "monagas", "maturin"), ("Trujillo", "trujillo", "valera"),
+              ("Barinas", "barinas", "barinas"), ("Sucre", "sucre", "cumana|carupano"),
+              ("Bolívar", "bolivar", "puerto ordaz|ciudad guayana|ciudad bolivar|san felix"),
+              ("Guárico", "guarico", "san juan de los morros|calabozo|valle de la pascua"),
+              ("Cojedes", "cojedes", "san carlos|tinaquillo"), ("Apure", "apure", "san fernando de apure")]
     reglas = [("Acarigua", "portuguesa|acarigua|araure"), ("Valencia", "carabobo|valencia|naguanagua|san diego"),
               ("Maracaibo", "zulia|maracaibo"), ("Maracay", "aragua|maracay|turmero"),
               ("Caracas", "distrito|caracas|chacao|baruta|hatillo|petare"),
@@ -43,7 +62,10 @@ def resumen(db):
     for r in db.filas("""SELECT estado, ciudad, COUNT(*) AS n FROM propiedades
                          WHERE activa = 1 GROUP BY estado, ciudad"""):
         t = f"{r['estado'] or ''} {r['ciudad'] or ''}".lower()
-        c = next((nombre for nombre, rx in reglas if re.search(rx, t)), "Barquisimeto")
+        est = sin_tilde(r["estado"])
+        c = (next((n for n, rx, _ in nuevos if est and re.search(rx, est)), None)
+             or next((nombre for nombre, rx in reglas if re.search(rx, t)), None)
+             or next((n for n, _, rx in nuevos if re.search(rx, sin_tilde(t))), "Barquisimeto"))
         cuenta[c] = cuenta.get(c, 0) + r["n"]
     for c, n in sorted(cuenta.items(), key=lambda x: -x[1]):
         print(f"  {c:14} {n}")
@@ -70,11 +92,24 @@ def main():
     ap.add_argument("--prueba", type=int, help="máximo de fichas por portal (no calcula bajas)")
     ap.add_argument("--sin-fotos", action="store_true")
     ap.add_argument("--resumen", action="store_true")
+    ap.add_argument("--cierre", action="store_true",
+                    help="no recolecta: recorta fotos, agrupa duplicados y muestra el resumen")
     ap.add_argument("--recortar-fotos", action="store_true",
                     help="solo deja máximo FOTOS_MAX fotos por anuncio (borra el resto de R2) y muestra el resumen")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     db = DB()
+    if a.cierre:  # trabajo final de GitHub Actions, después de los portales
+        if not a.sin_fotos:
+            from . import fotos as _fotos
+            n, mb = recolectar.recortar_fotos(db, _fotos.Almacen())
+            print(f"fotos recortadas (más de {recolectar.config.FOTOS_MAX} por anuncio): {n}, liberados {mb:.1f} MB")
+        print("duplicados:", duplicados.agrupar(db))
+        resumen(db)
+        return
+    if a.portal and not a.resumen and not a.recortar_fotos:  # un solo portal: el cierre va aparte
+        recolectar.correr(PORTALES[a.portal], db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)
+        return
     if not a.resumen and not a.sin_fotos:
         from . import fotos as _fotos
         n, mb = recolectar.recortar_fotos(db, _fotos.Almacen())
