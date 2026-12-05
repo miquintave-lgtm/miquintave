@@ -70,9 +70,17 @@ def main():
     ap.add_argument("--prueba", type=int, help="máximo de fichas por portal (no calcula bajas)")
     ap.add_argument("--sin-fotos", action="store_true")
     ap.add_argument("--resumen", action="store_true")
+    ap.add_argument("--recortar-fotos", action="store_true",
+                    help="solo deja máximo FOTOS_MAX fotos por anuncio (borra el resto de R2) y muestra el resumen")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     db = DB()
+    if not a.resumen and not a.sin_fotos:
+        from . import fotos as _fotos
+        n, mb = recolectar.recortar_fotos(db, _fotos.Almacen())
+        print(f"fotos recortadas (más de {recolectar.config.FOTOS_MAX} por anuncio): {n}, liberados {mb:.1f} MB")
+    if a.recortar_fotos:
+        a.resumen = True
     if not a.resumen:
         for nombre, portal in PORTALES.items():
             if a.portal and nombre != a.portal:

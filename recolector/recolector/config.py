@@ -68,6 +68,8 @@ DIAS_GRACIA_FOTOS = int(os.getenv("DIAS_GRACIA_FOTOS", "15"))
 
 # Cada cuántos días volver a leer la ficha completa aunque no haya cambiado el precio.
 REFRESCAR_FICHA_DIAS = 7
+# Máximo de fotos que se guardan por anuncio (las primeras, portada incluida). Decisión de Alberto, 5 dic 2026.
+FOTOS_MAX = int(os.getenv("FOTOS_MAX", "10"))
 # Fichas leídas antes de esta fecha se vuelven a leer (p. ej. para cambiar las fotos de versión).
 # Se reparte solo en varias corridas por el límite de minutos de cada portal.
 RELEER_FICHAS_ANTES_DE = {"century21": "2026-12-05"}

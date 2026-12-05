@@ -91,6 +91,19 @@ def quitar_fotos_viejas(db, almacen, pid, urls_actuales):
     return len(viejas)
 
 
+def recortar_fotos(db, almacen):
+    """Deja como máximo config.FOTOS_MAX fotos por anuncio: borra de R2 y de la tabla las demás.
+    Devuelve (fotos borradas, MB liberados)."""
+    filas = db.filas("SELECT propiedad_id, url_origen, archivo, bytes FROM fotos WHERE posicion >= ?",
+                     (config.FOTOS_MAX,))
+    if not filas:
+        return 0, 0.0
+    almacen.borrar([f["archivo"] for f in filas if f["archivo"]])
+    db.ejecutar("DELETE FROM fotos WHERE posicion >= ?", (config.FOTOS_MAX,))
+    db.commit()
+    return len(filas), sum(f["bytes"] or 0 for f in filas if f["archivo"]) / 1e6
+
+
 def limpiar_fotos(db, almacen, portal):
     """Libera espacio: borra las fotos (menos la portada) de anuncios dados de baja hace días.
     Si el anuncio vuelve, las fotos se bajan de nuevo porque quedan sin archivo."""
@@ -172,9 +185,10 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                     if not previa:
                         stats["nuevas"] += 1
                         db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'nueva', NULL)", (pid, inicio))
-                    stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, f.get("fotos") or [])
-                    if almacen is not None and f.get("fotos"):
-                        quitar_fotos_viejas(db, almacen, pid, f["fotos"])
+                    urls = (f.get("fotos") or [])[:config.FOTOS_MAX]
+                    stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, urls)
+                    if almacen is not None and urls:
+                        quitar_fotos_viejas(db, almacen, pid, urls)
                 elif not previa:
                     continue  # no pudimos leerla y no la conocíamos: se intenta mañana
 
@@ -199,8 +213,9 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     if almacen and completa:
         pendientes = db.filas(
             """SELECT f.propiedad_id, f.url_origen, f.posicion FROM fotos f JOIN propiedades p ON p.id = f.propiedad_id
-               WHERE p.portal = ? AND p.activa = 1 AND f.archivo IS NULL ORDER BY f.propiedad_id, f.posicion""",
-            (portal.nombre,))
+               WHERE p.portal = ? AND p.activa = 1 AND f.archivo IS NULL AND f.posicion < ?
+               ORDER BY f.propiedad_id, f.posicion""",
+            (portal.nombre, config.FOTOS_MAX))
         por_prop = {}
         for r in pendientes:
             por_prop.setdefault(r["propiedad_id"], []).append((r["posicion"], r["url_origen"]))

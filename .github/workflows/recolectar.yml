@@ -12,6 +12,10 @@ on:
         description: "Solo mostrar el resumen (no recolecta)"
         required: false
         default: ""
+      recortar_fotos:
+        description: "Solo recortar a 10 fotos por anuncio (no recolecta)"
+        required: false
+        default: ""
       prueba:
         description: "Máximo de fichas por portal (vacío = corrida completa)"
         required: false
@@ -47,5 +51,6 @@ jobs:
           ARGS=""
           if [ -n "${{ github.event.inputs.solo_resumen }}" ]; then ARGS="--resumen"; fi
           if [ -n "${{ github.event.inputs.prueba }}" ]; then ARGS="--prueba ${{ github.event.inputs.prueba }}"; fi
+          if [ -n "${{ github.event.inputs.recortar_fotos }}" ]; then ARGS="--recortar-fotos"; fi
           if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
           python -m recolector $ARGS
