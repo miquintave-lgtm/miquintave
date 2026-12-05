@@ -48,6 +48,6 @@ Con estas variables usa la nube:
 - `DATABASE_URL`: cadena de conexión de Supabase (Project Settings → Database → Connection string, modo "Session").
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`: Cloudflare R2.
 
-La corrida diaria automática está en `.github/workflows/recolectar.yml` (GitHub Actions, 3:00 a. m. hora de Venezuela).
+La corrida diaria automática está en `.github/workflows/recolectar.yml` (GitHub Actions, 12:30 a. m. hora de Venezuela; los portales paran a las 6:00 a. m. para terminar antes de las 6:30).
 Desde el 5 dic 2026 cada portal corre en su propio trabajo, en paralelo (hasta 300 min cada uno), y al final
 un trabajo de cierre agrupa duplicados y muestra el resumen. Desde ese día se recorren todos los estados de Venezuela.
