@@ -446,7 +446,7 @@ function card(p){
 // Fondo del inicio: foto típica de cada ciudad (Wikimedia Commons, licencias libres; crédito en pantalla).
 const FONDOS={
  Barquisimeto:["barquisimeto","El Obelisco","Andres Mendez","CC BY-SA 2.0","Obelisco_de_Barquisimeto,_2005.jpg"],
- Acarigua:["acarigua","Monumento La Espiga","Andres Petti","CC BY-SA 2.5","Monumento_La_Espiga_en_Acarigua.jpg"],
+ Acarigua:["acarigua","Monumento La Espiga","Andres Petti","CC BY-SA 2.5","Monumento_La_Espiga_en_Acarigua.jpg","50% 0%"],
  Valencia:["valencia","Vista de Valencia","LuisZ9","CC0","Skyline_de_Valencia,_Venezuela.jpg"],
  Caracas:["caracas","El Ávila desde el Parque del Este","Patriciacvegas","CC BY-SA 3.0","Avila_desde_el_Parque_del_Este_2.JPG"],
  Maracaibo:["maracaibo","Puente sobre el Lago de Maracaibo","Wilfredo Rodríguez","CC0","Rafael_Urdaneta_Bridge_3.jpg"],
@@ -460,7 +460,7 @@ const FONDOS={
  Yaracuy:["yaracuy","Plaza Bolívar de San Felipe","Jujovar2010","CC BY-SA 3.0","Vista_frontal_Plaza_Bolívar_San_Felipe,_Edo._Yaracuy.JPG"],
  "La Guaira":["la-guaira","Playas de Macuto","Enzo861","CC BY-SA 3.0","Vista_Playas_de_Macuto.JPG"],
  Monagas:["monagas","Cueva del Guácharo","Tigerfenix","Dominio público","Cueva_del_Guácharo_-1600x1200-.jpg"],
- Trujillo:["trujillo","Monumento a la Virgen de la Paz","Maria E. Villegas","CC BY-SA 3.0","Monumento_a_la_virgen_de_la_paz.jpg"],
+ Trujillo:["trujillo","Monumento a la Virgen de la Paz","Maria E. Villegas","CC BY-SA 3.0","Monumento_a_la_virgen_de_la_paz.jpg","50% 0%"],
  Barinas:["barinas","Catedral de Barinas","Salvatorelon","CC BY-SA 4.0","Catedral_Nuestra_Señora_del_Pilar.jpg"],
  Sucre:["sucre","Castillo San Antonio, Cumaná","DougRivas","CC BY-SA 4.0","Castillo_San_Antonio_de_la_Eminencia._Cumaná_-_Sucre_-_Venezuela.JPG"],
  "Bolívar":["bolivar","Puente Angostura sobre el Orinoco","Xavilug","CC0","Puente_Angostura_sobre_el_Rio_Orinoco.jpg"],
@@ -475,7 +475,7 @@ function ponerFondo(c){
   const capas=h.querySelectorAll(".fondo");if(capas.length<2)return;
   const vis=h.querySelector(".fondo.on"),nueva=vis===capas[0]?capas[1]:capas[0];
   if(h.dataset.fondo===c)return;h.dataset.fondo=c;
-  const img=new Image();img.onload=()=>{if(h.dataset.fondo!==c)return;nueva.style.backgroundImage=`url("${img.src}")`;nueva.classList.add("on");if(vis)vis.classList.remove("on");h.classList.add("con-foto")};img.src=fondoURL(c);
+  const img=new Image();img.onload=()=>{if(h.dataset.fondo!==c)return;nueva.style.backgroundImage=`url("${img.src}")`;nueva.style.backgroundPosition=f[5]||"50% 50%";nueva.classList.add("on");if(vis)vis.classList.remove("on");h.classList.add("con-foto")};img.src=fondoURL(c);
   const cr=h.querySelector(".foto-cred");if(cr)cr.innerHTML=`<b>${c}</b> · ${f[1]} · Foto: <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f[4])}" target="_blank" rel="noopener">${f[2]}</a>, ${f[3]}`;
   document.querySelectorAll(".chip[data-z]").forEach(b=>b.classList.toggle("on",b.dataset.z===c));
 }
