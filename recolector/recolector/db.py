@@ -30,6 +30,9 @@ class DB:
         cur = self.conn.cursor()
         sqls = [SCHEMA]
         if self.pg:
+            # Los portales corren en paralelo (desde 5 dic 2026): sin este candado los dos trabajos
+            # aplicaban permisos a la vez y Postgres cortaba uno por "deadlock" (6 dic, Century 21).
+            cur.execute("SELECT pg_advisory_xact_lock(4242)")
             sqls.append(WEB_PG)
         for sql in sqls:
             for stmt in sql.split(";"):
