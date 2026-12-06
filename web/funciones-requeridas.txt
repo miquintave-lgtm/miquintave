@@ -8,3 +8,4 @@ Object.keys(CIUDADES).map(z=>|Botones de todas las ciudades en el inicio
 function calcularMedianas()|Precio comparado con la zona
 async function cargarHistorial(p)|Historial de precio
 const ESTADOS_NUEVOS=|Estados nuevos (todo el país, 5 dic 2026)
+const FONDOS=|Fondo con foto típica de cada ciudad

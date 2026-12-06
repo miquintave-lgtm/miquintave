@@ -88,6 +88,16 @@ nav.main a:hover,nav.main a.on{color:var(--ink);background:var(--bg)}
 .hero h1{font-size:clamp(34px,6vw,60px);font-weight:800;letter-spacing:-.025em;max-width:16ch}
 .hero p{color:#FFFFFFC4;max-width:52ch;font-size:17px;margin:14px 0 26px}
 .hero svg.skyline{position:absolute;right:0;bottom:0;width:min(640px,70%);opacity:.18}
+.hero .fondo{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .9s ease}
+.hero .fondo.on{opacity:1}
+.hero .velo{position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--hero) 94%,transparent) 0%,color-mix(in srgb,var(--hero) 88%,transparent) 30%,color-mix(in srgb,var(--hero) 40%,transparent) 48%,transparent 60%),linear-gradient(0deg,color-mix(in srgb,var(--hero) 55%,transparent),transparent 18%)}
+.hero.con-foto svg.skyline{display:none}
+.hero .foto-cred{position:absolute;right:12px;bottom:8px;z-index:1;font-size:11px;color:#FFFFFFD9;text-shadow:0 1px 3px #000c;max-width:60%;text-align:right}
+.hero .foto-cred a{color:inherit}
+.hero .foto-cred b{color:var(--mango);font-weight:600}
+.hero.con-foto .chip{background:color-mix(in srgb,var(--hero) 62%,transparent);border-color:#ffffff59;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.hero.con-foto .chip.on,.chip.on{background:var(--mango);border-color:var(--mango);color:#16253F}
+@media (max-width:720px){.hero .velo{background:linear-gradient(180deg,color-mix(in srgb,var(--hero) 90%,transparent) 0%,color-mix(in srgb,var(--hero) 82%,transparent) 42%,color-mix(in srgb,var(--hero) 25%,transparent) 58%,transparent 75%)}.hero .foto-cred{max-width:90%;left:12px}}
 .search{background:var(--surface);color:var(--ink);border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;max-width:820px;box-shadow:0 12px 40px #0004}
 .seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
@@ -434,11 +444,54 @@ function card(p){
   return `<a class="card${state.hl===p.id?" hl":""}" href="#propiedad-${p.id}" data-id="${p.id}"><span class="ph">${photo(p)}${badge(p)}<span class="tag-op">${p.op==="venta"?"En venta":"En renta"}</span></span>
   <div class="body"><div class="price num">${priceHTML(p)}</div><div class="specs num">${specs}</div><div class="addr">${p.addr}</div>${p.img?`<div class="credito">Foto cortesía de ${p.portal}</div>`:""}</div></a>`;
 }
+// Fondo del inicio: foto típica de cada ciudad (Wikimedia Commons, licencias libres; crédito en pantalla).
+const FONDOS={
+ Barquisimeto:["barquisimeto","El Obelisco","Andres Mendez","CC BY-SA 2.0","Obelisco_de_Barquisimeto,_2005.jpg"],
+ Acarigua:["acarigua","Monumento La Espiga","Andres Petti","CC BY-SA 2.5","Monumento_La_Espiga_en_Acarigua.jpg","50% 0%"],
+ Valencia:["valencia","Vista de Valencia","LuisZ9","CC0","Skyline_de_Valencia,_Venezuela.jpg"],
+ Caracas:["caracas","El Ávila desde el Parque del Este","Patriciacvegas","CC BY-SA 3.0","Avila_desde_el_Parque_del_Este_2.JPG"],
+ Maracaibo:["maracaibo","Puente sobre el Lago de Maracaibo","Wilfredo Rodríguez","CC0","Rafael_Urdaneta_Bridge_3.jpg"],
+ Maracay:["maracay","Plaza Bolívar de Maracay","L'Américain","Dominio público","Plaza_Bolívar_de_Maracay.JPG"],
+ Miranda:["miranda","Los Teques","Oscar Costero","CC BY-SA 3.0","Panoramica_de_Los_Teques_en_2015.jpg"],
+ Margarita:["margarita","Playa El Agua","Wilfredo Rodríguez","CC0","Palmeras_y_sombrillas_en_Playa_El_Agua.jpg"],
+ "Falcón":["falcon","Médanos de Coro","Rjcastillo","CC BY-SA 3.0","Medanos_de_Coro_III.jpg"],
+ "Anzoátegui":["anzoategui","Isla de Plata, Mochima","Lbendayan","CC BY-SA 3.0","Atardecer_en_Isla_de_Plata,_Parque_Nacional_Mochima.JPG"],
+ "Táchira":["tachira","Palacio de Los Leones, San Cristóbal","Colmenares2000","CC0","Palacios_de_Los_Leones_de_San_Cristóbal_Táchira_Venezuela.jpg"],
+ "Mérida":["merida","Pico Bolívar","ALJB","CC BY-SA 3.0","Pico_Bolívar_despejado.jpeg"],
+ Yaracuy:["yaracuy","Plaza Bolívar de San Felipe","Jujovar2010","CC BY-SA 3.0","Vista_frontal_Plaza_Bolívar_San_Felipe,_Edo._Yaracuy.JPG"],
+ "La Guaira":["la-guaira","Playas de Macuto","Enzo861","CC BY-SA 3.0","Vista_Playas_de_Macuto.JPG"],
+ Monagas:["monagas","Cueva del Guácharo","Tigerfenix","Dominio público","Cueva_del_Guácharo_-1600x1200-.jpg"],
+ Trujillo:["trujillo","Monumento a la Virgen de la Paz","Maria E. Villegas","CC BY-SA 3.0","Monumento_a_la_virgen_de_la_paz.jpg","50% 0%"],
+ Barinas:["barinas","Catedral de Barinas","Salvatorelon","CC BY-SA 4.0","Catedral_Nuestra_Señora_del_Pilar.jpg"],
+ Sucre:["sucre","Castillo San Antonio, Cumaná","DougRivas","CC BY-SA 4.0","Castillo_San_Antonio_de_la_Eminencia._Cumaná_-_Sucre_-_Venezuela.JPG"],
+ "Bolívar":["bolivar","Puente Angostura sobre el Orinoco","Xavilug","CC0","Puente_Angostura_sobre_el_Rio_Orinoco.jpg"],
+ "Guárico":["guarico","Morros de San Juan","Davevzla","CC BY-SA 4.0","Morros_de_San_Juan.jpg"],
+ Cojedes:["cojedes","Catedral de San Carlos","Edward Enrique Jerez","CC BY 3.0","San_Carlos,_Cojedes,_Venezuela_-_panoramio_(1).jpg"],
+ Apure:["apure","Llanos de Apure","Fernando Flores","CC BY-SA 3.0","Los_Llanos_Venezolanos.jpg"]};
+let fondoGiro=null, fondoElegido=null;
+try{fondoElegido=localStorage.getItem("mqv_ciudad")}catch(e){}
+function fondoURL(c){const f=FONDOS[c];return f?`fondos/${f[0]}${innerWidth<720?"-m":""}.webp`:null}
+function ponerFondo(c){
+  const h=document.querySelector(".hero");const f=FONDOS[c];if(!h||!f)return;
+  const capas=h.querySelectorAll(".fondo");if(capas.length<2)return;
+  const vis=h.querySelector(".fondo.on"),nueva=vis===capas[0]?capas[1]:capas[0];
+  if(h.dataset.fondo===c)return;h.dataset.fondo=c;
+  const img=new Image();img.onload=()=>{if(h.dataset.fondo!==c)return;nueva.style.backgroundImage=`url("${img.src}")`;nueva.style.backgroundPosition=f[5]||"50% 50%";nueva.classList.add("on");if(vis)vis.classList.remove("on");h.classList.add("con-foto")};img.src=fondoURL(c);
+  const cr=h.querySelector(".foto-cred");if(cr)cr.innerHTML=`<b>${c}</b> · ${f[1]} · Foto: <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f[4])}" target="_blank" rel="noopener">${f[2]}</a>, ${f[3]}`;
+  document.querySelectorAll(".chip[data-z]").forEach(b=>b.classList.toggle("on",b.dataset.z===c));
+}
+function iniciarFondo(){
+  clearInterval(fondoGiro);if(!document.querySelector(".hero"))return;
+  const base=fondoElegido&&FONDOS[fondoElegido]?fondoElegido:"Barquisimeto";ponerFondo(base);
+  if(!fondoElegido&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const orden=Object.keys(FONDOS);let i=orden.indexOf(base);fondoGiro=setInterval(()=>{if(!document.querySelector(".hero")){clearInterval(fondoGiro);return}i=(i+1)%orden.length;ponerFondo(orden[i])},7000)}
+  document.querySelectorAll(".chip[data-z]").forEach(b=>{b.addEventListener("mouseenter",()=>{clearInterval(fondoGiro);ponerFondo(b.dataset.z)});b.addEventListener("focus",()=>{clearInterval(fondoGiro);ponerFondo(b.dataset.z)})});
+}
+function elegirCiudadFondo(c){if(!FONDOS[c])return;fondoElegido=c;try{localStorage.setItem("mqv_ciudad",c)}catch(e){}}
 const skyline=`<svg class="skyline" viewBox="0 0 640 200" aria-hidden="true"><path fill="#fff" d="M0 200V150h40v-30h30v30h20V90h50v110h20V60h18l12-30 12 30h18v140h30v-70h60v70h20V110h40v90h30V70h40v130h40v-60h50v60h30V100h40v100z"/></svg>`;
 
 function viewHome(){
   const feat=P.filter(p=>p.city==="Barquisimeto").slice(0,8);
-  return `<section class="hero"><div class="wrap">
+  return `<section class="hero"><div class="fondo" aria-hidden="true"></div><div class="fondo" aria-hidden="true"></div><div class="velo" aria-hidden="true"></div><div class="wrap">
    <div class="eyebrow" style="color:var(--mango)">Bienes raíces en Venezuela</div>
    <h1>Encuentra tu casa con confianza.</h1>
    <p>Casas y apartamentos en venta y alquiler en Venezuela. Cada propiedad con sello Verificado fue revisada por nuestro equipo.</p>
@@ -449,7 +502,7 @@ function viewHome(){
      <button class="btn primary">Buscar</button>
    </form>
    <div class="chips">${Object.keys(CIUDADES).map(z=>`<button class="chip" data-z="${z}">${z}</button>`).join("")}</div>
-   </div>${skyline}</section>
+   </div>${skyline}<div class="foto-cred"></div></section>
   <section class="block"><div class="wrap">
    <div class="sec-head"><div><div class="eyebrow">Barquisimeto</div><h2>Propiedades destacadas</h2></div><a class="btn ghost" href="#resultados">Ver todas en el mapa</a></div>
    <div class="grid">${feat.map(card).join("")}</div></div></section>
@@ -604,6 +657,7 @@ function render(){
   else app.innerHTML=viewHome();
   document.querySelectorAll("nav.main a").forEach(a=>a.classList.toggle("on",h==="resultados"&&a.dataset.op===state.op));
   bind();
+  iniciarFondo();
   if(h==="resultados") pintarMapa(filtered());
   if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
@@ -611,11 +665,11 @@ function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.fi
 function bind(){
   const hs=document.getElementById("hs");
   if(hs){hs.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{state.op=b.dataset.op;hs.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b))});
-    hs.onsubmit=e=>{e.preventDefault();const q=document.getElementById("hq").value.trim();const k=Object.keys(CIUDADES).find(c=>sinTilde(c)===sinTilde(q));state.city=k||ciudadDe({ciudad:q});state.q=k?"":q;location.hash="resultados"}}
-  document.querySelectorAll(".chip[data-z]").forEach(c=>c.onclick=()=>{const z=c.dataset.z;if(CIUDADES[z]){state.city=z;state.q=""}else{state.city="Barquisimeto";state.q=z}location.hash="resultados"});
-  document.querySelectorAll("[data-city]").forEach(c=>c.onclick=()=>{state.city=c.dataset.city;state.q=""});
+    hs.onsubmit=e=>{e.preventDefault();const q=document.getElementById("hq").value.trim();const k=Object.keys(CIUDADES).find(c=>sinTilde(c)===sinTilde(q));state.city=k||ciudadDe({ciudad:q});elegirCiudadFondo(state.city);state.q=k?"":q;location.hash="resultados"}}
+  document.querySelectorAll(".chip[data-z]").forEach(c=>c.onclick=()=>{const z=c.dataset.z;elegirCiudadFondo(z);if(CIUDADES[z]){state.city=z;state.q=""}else{state.city="Barquisimeto";state.q=z}location.hash="resultados"});
+  document.querySelectorAll("[data-city]").forEach(c=>c.onclick=()=>{state.city=c.dataset.city;elegirCiudadFondo(state.city);state.q=""});
   const on=(id,ev,fn)=>{const el=document.getElementById(id);if(el)el[ev]=fn};
-  on("f-city","onchange",e=>{state.city=e.target.value;state.q="";render()});
+  on("f-city","onchange",e=>{state.city=e.target.value;elegirCiudadFondo(state.city);state.q="";render()});
   document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{state.cat=b.dataset.cat;state.type="todos";document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("on",x===b))});
   document.querySelectorAll("[data-fcat]").forEach(b=>b.onclick=()=>{state.cat=b.dataset.fcat;state.type="todos";render()});
   document.querySelectorAll("[data-fop]").forEach(b=>b.onclick=()=>{state.op=b.dataset.fop;render()});
