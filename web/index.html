@@ -97,7 +97,7 @@ nav.main a:hover,nav.main a.on{color:var(--ink);background:var(--bg)}
 .hero .foto-cred b{color:var(--mango);font-weight:600}
 .hero.con-foto .chip{background:color-mix(in srgb,var(--hero) 62%,transparent);border-color:#ffffff59;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .hero.con-foto .chip.on,.chip.on{background:var(--mango);border-color:var(--mango);color:#16253F}
-@media (max-width:720px){.hero .velo{background:linear-gradient(180deg,color-mix(in srgb,var(--hero) 90%,transparent) 0%,color-mix(in srgb,var(--hero) 82%,transparent) 42%,color-mix(in srgb,var(--hero) 25%,transparent) 58%,transparent 75%)}.hero .foto-cred{max-width:90%;left:12px}}
+@media (max-width:720px){.hero.con-foto{padding-top:calc(56.25vw + 24px)}.hero .fondo{inset:0 0 auto 0;height:56.25vw}.hero .velo{inset:0 0 auto 0;height:56.25vw;background:linear-gradient(180deg,transparent 72%,var(--hero) 100%)}.hero:not(.con-foto) .velo{display:none}.hero .foto-cred{top:calc(56.25vw - 26px);bottom:auto;left:10px;right:10px;max-width:none;font-size:10px}}
 .search{background:var(--surface);color:var(--ink);border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;max-width:820px;box-shadow:0 12px 40px #0004}
 .seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
