@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS propiedades (
 
 CREATE INDEX IF NOT EXISTS idx_prop_portal ON propiedades (portal, activa);
 CREATE INDEX IF NOT EXISTS idx_prop_grupo ON propiedades (grupo_id);
+-- La página pide las activas ordenadas por primera_vez_visto, de 1.000 en 1.000 (6 dic 2026: sin índice
+-- Supabase cortaba la consulta por tiempo al pasar de ~11.000 activas).
+CREATE INDEX IF NOT EXISTS idx_prop_web ON propiedades (primera_vez_visto DESC) WHERE activa = 1;
 
 CREATE TABLE IF NOT EXISTS fotos (
     propiedad_id  TEXT NOT NULL,
@@ -56,6 +59,7 @@ CREATE TABLE IF NOT EXISTS fotos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_fotos_huella ON fotos (huella);
+CREATE INDEX IF NOT EXISTS idx_fotos_portada ON fotos (propiedad_id) WHERE posicion = 0;  -- portadas para la página
 
 -- Una fila por propiedad y día: así se ve la historia (vistas, precio, días publicada).
 CREATE TABLE IF NOT EXISTS historial_diario (
