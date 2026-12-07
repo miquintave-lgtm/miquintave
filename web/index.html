@@ -418,8 +418,10 @@ function mercadoHTML(p,hist){
 function visitante(){try{let v=localStorage.getItem("mqv_vis");if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("mqv_vis",v)}return v}catch(e){return null}}
 function origen(){const u=new URLSearchParams(location.search).get("utm_source");if(u)return u.slice(0,40);try{const r=document.referrer?new URL(document.referrer).hostname:"";if(!r||r===location.hostname)return "directo";if(/google/.test(r))return "google";if(/instagram/.test(r))return "instagram";if(/whatsapp|wa\.me/.test(r))return "whatsapp";if(/facebook|fb\./.test(r))return "facebook";return r.slice(0,60)}catch(e){return "directo"}}
 const yaContada=new Set();
-function registrarVisita(p){if(yaContada.has(p.pid))return;yaContada.add(p.pid);
-  api("visitas",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({propiedad_id:p.pid,fecha:new Date().toISOString(),visitante:visitante(),origen:origen(),dispositivo:matchMedia("(max-width:860px)").matches?"movil":"computadora"})}).catch(()=>{})}
+// Contador propio (no depende de cookies ni de Analytics): fichas abiertas, entradas al inicio y búsquedas.
+function contarVisita(pagina,datos){const clave=[pagina,datos.propiedad_id||"",datos.ciudad||"",datos.busqueda||""].join("|");if(yaContada.has(clave))return;yaContada.add(clave);
+  api("visitas",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({propiedad_id:datos.propiedad_id||"",pagina,ciudad:datos.ciudad||null,busqueda:datos.busqueda?String(datos.busqueda).slice(0,80):null,fecha:new Date().toISOString(),visitante:visitante(),origen:origen(),dispositivo:matchMedia("(max-width:860px)").matches?"movil":"computadora"})}).catch(()=>{})}
+function registrarVisita(p){contarVisita("propiedad",{propiedad_id:p.pid,ciudad:p.city})}
 async function cargarFotos(p){
   if(p.fotos) return p.fotos;
   try{const f=await api(`fotos?select=archivo,posicion&propiedad_id=eq.${encodeURIComponent(p.pid)}&order=posicion`);p.fotos=f.map(x=>fotoURL(x.archivo))}catch(e){p.fotos=[]}
@@ -661,6 +663,8 @@ function render(){
   bind();
   iniciarFondo();
   if(h==="resultados") pintarMapa(filtered());
+  if(h==="resultados") contarVisita("resultados",{ciudad:state.city,busqueda:state.q.trim()});
+  else if(!h||h==="inicio") contarVisita("inicio",{});
   if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
 function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.find(x=>"propiedad-"+x.id===location.hash.slice(1));const v=Math.max(0,Math.min(100,+i.value||0));document.getElementById("ini-out").innerHTML=`Inicial: <b>${fmt(Math.round(p.price*v/100))}</b> · Resto: <b>${fmt(Math.round(p.price*(100-v)/100))}</b>`}

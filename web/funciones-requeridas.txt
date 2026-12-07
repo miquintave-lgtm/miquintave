@@ -10,3 +10,4 @@ async function cargarHistorial(p)|Historial de precio
 const ESTADOS_NUEVOS=|Estados nuevos (todo el país, 5 dic 2026)
 const FONDOS=|Fondo con foto típica de cada ciudad
 async function todas(path,clave)|Carga por clave (evita timeout de Supabase)
+function contarVisita(pagina,datos)|Contador de inicio y búsquedas

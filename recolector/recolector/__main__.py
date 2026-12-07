@@ -71,8 +71,14 @@ def resumen(db):
         print(f"  {c:14} {n}")
     try:
         v = db.fila("""SELECT COUNT(*) AS n, COUNT(DISTINCT visitante) AS personas,
-                              COUNT(DISTINCT propiedad_id) AS fichas FROM visitas""")
-        print(f"visitas a fichas: {v['n']}  visitantes distintos {v['personas']}  propiedades vistas {v['fichas']}")
+                              COUNT(DISTINCT NULLIF(propiedad_id, '')) AS fichas FROM visitas""")
+        print(f"visitas (contador propio): {v['n']}  visitantes distintos {v['personas']}  propiedades vistas {v['fichas']}")
+        for r in db.filas("""SELECT COALESCE(pagina, 'propiedad') AS pg, COUNT(*) AS n, COUNT(DISTINCT visitante) AS p
+                             FROM visitas GROUP BY COALESCE(pagina, 'propiedad') ORDER BY n DESC"""):
+            print(f"  {r['pg']}: {r['n']} visitas, {r['p']} visitantes")
+        for r in db.filas("""SELECT ciudad, COUNT(*) AS n FROM visitas WHERE pagina = 'resultados'
+                             GROUP BY ciudad ORDER BY n DESC LIMIT 10"""):
+            print(f"  búsquedas en {r['ciudad']}: {r['n']}")
         for r in db.filas("""SELECT SUBSTR(fecha, 1, 10) AS d, COUNT(*) AS n, COUNT(DISTINCT visitante) AS p
                              FROM visitas GROUP BY SUBSTR(fecha, 1, 10) ORDER BY d"""):
             print(f"  {r['d']}: {r['n']} visitas, {r['p']} visitantes")
