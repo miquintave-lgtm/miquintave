@@ -10,7 +10,7 @@ WEB_PG = (Path(__file__).resolve().parent.parent / "web_postgres.sql").read_text
 
 
 class DB:
-    def __init__(self):
+    def __init__(self, crear=True):
         if config.DATABASE_URL:
             import psycopg  # solo hace falta si se usa Supabase
 
@@ -21,7 +21,8 @@ class DB:
             config.SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
             self.conn = sqlite3.connect(config.SQLITE_PATH)
             self.conn.row_factory = sqlite3.Row
-        self.crear_tablas()
+        if crear:  # los trabajos de portal en paralelo no tocan tablas ni permisos (ver --preparar)
+            self.crear_tablas()
 
     def _q(self, sql):
         return sql.replace("?", "%s") if self.pg else sql

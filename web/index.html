@@ -306,7 +306,8 @@ async function api(path,opts={}){
   if(!r.ok) throw new Error("Supabase "+r.status+": "+(await r.text()).slice(0,200));
   return opts.method==="POST"?null:r.json();
 }
-async function todas(path){let out=[],off=0;for(;;){const lote=await api(path+"&limit=1000&offset="+off);out=out.concat(lote);if(lote.length<1000)return out;off+=1000}}
+// Pide de 1.000 en 1.000 avanzando por la clave (no con offset: con más de 11.000 anuncios Supabase cortaba por tiempo, 6-7 dic 2026).
+async function todas(path,clave){let out=[],ult=null;for(;;){const lote=await api(path+`&order=${clave}.asc&limit=1000`+(ult==null?"":`&${clave}=gt.${encodeURIComponent(ult)}`));out=out.concat(lote);if(lote.length<1000)return out;ult=lote[lote.length-1][clave]}}
 function amenidades(c){
   let o={};try{o=typeof c==="string"?JSON.parse(c||"{}"):(c||{})}catch(e){}
   if(Array.isArray(o.detalles)&&o.detalles.length) return o.detalles.slice(0,10).map(esc);
@@ -343,9 +344,10 @@ const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House"}
 async function cargar(){
   const cols="id,portal,url,titulo,descripcion,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id";
   const [props,fotos]=await Promise.all([
-    todas(`propiedades?select=${cols}&precio=gt.0&order=primera_vez_visto.desc`),
-    todas(`fotos?select=propiedad_id,archivo&posicion=eq.0`).catch(()=>[])
+    todas(`propiedades?select=${cols}&precio=gt.0`,"id"),
+    todas(`fotos?select=propiedad_id,archivo&posicion=eq.0`,"propiedad_id").catch(()=>[])
   ]);
+  props.sort((a,b)=>(b.primera_vez_visto||"").localeCompare(a.primera_vez_visto||""));  // las más nuevas primero
   const portada={};fotos.forEach(f=>portada[f.propiedad_id]=f.archivo);
   const grupos=new Set();let n=0;
   for(const r of props){
