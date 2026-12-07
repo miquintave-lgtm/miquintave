@@ -28,3 +28,10 @@ GRANT INSERT ON visitas TO anon, authenticated
 DROP POLICY IF EXISTS lectura_publica ON eventos;
 CREATE POLICY lectura_publica ON eventos FOR SELECT TO anon, authenticated USING (tipo IN ('nueva', 'reaparecio', 'cambio_precio'));
 GRANT SELECT (propiedad_id, fecha, tipo, detalle) ON eventos TO anon, authenticated
+
+;
+
+-- Contador ampliado (7 dic 2026, pedido de Alberto): también cuenta inicio y búsquedas.
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS pagina TEXT;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS ciudad TEXT;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS busqueda TEXT

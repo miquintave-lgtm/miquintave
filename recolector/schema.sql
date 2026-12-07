@@ -97,14 +97,18 @@ CREATE TABLE IF NOT EXISTS corridas (
 )
 ;
 
--- Visitas a NUESTRA página (Mi QuintaVe), una fila por visita a una ficha.
+-- Visitas a NUESTRA página (Mi QuintaVe): una fila por ficha abierta, por entrada al inicio y por búsqueda
+-- (propiedad_id vacío cuando no es una ficha).
 -- La página web la llena, el recolector no la toca.
 CREATE TABLE IF NOT EXISTS visitas (
     propiedad_id  TEXT NOT NULL,            -- id de la propiedad (o su grupo_id)
     fecha         TEXT NOT NULL,            -- fecha y hora ISO
     visitante     TEXT,                     -- identificador anónimo (cookie), sin datos personales
     origen        TEXT,                     -- google, instagram, whatsapp, directo...
-    dispositivo   TEXT                      -- movil | computadora
+    dispositivo   TEXT,                     -- movil | computadora
+    pagina        TEXT,                     -- propiedad | inicio | resultados (desde 7 dic 2026)
+    ciudad        TEXT,                     -- ciudad vista en resultados o de la propiedad
+    busqueda      TEXT                      -- texto buscado en resultados, si hubo
 );
 
 CREATE INDEX IF NOT EXISTS idx_visitas_prop ON visitas (propiedad_id, fecha)
