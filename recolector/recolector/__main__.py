@@ -92,13 +92,21 @@ def main():
     ap.add_argument("--prueba", type=int, help="máximo de fichas por portal (no calcula bajas)")
     ap.add_argument("--sin-fotos", action="store_true")
     ap.add_argument("--resumen", action="store_true")
+    ap.add_argument("--preparar", action="store_true",
+                    help="solo crea tablas, índices y permisos (GitHub Actions lo corre antes de los portales)")
     ap.add_argument("--cierre", action="store_true",
                     help="no recolecta: recorta fotos, agrupa duplicados y muestra el resumen")
     ap.add_argument("--recortar-fotos", action="store_true",
                     help="solo deja máximo FOTOS_MAX fotos por anuncio (borra el resto de R2) y muestra el resumen")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    db = DB()
+    solo_portal = bool(a.portal and not (a.resumen or a.recortar_fotos or a.cierre or a.preparar))
+    # Los portales corren en paralelo: si uno cambia permisos (ALTER/POLICY) mientras el otro escribe,
+    # Postgres corta uno por "deadlock" (6 y 7 dic 2026). Por eso solo --preparar crea tablas y permisos.
+    db = DB(crear=not solo_portal)
+    if a.preparar:
+        print("tablas, índices y permisos listos")
+        return
     if a.cierre:  # trabajo final de GitHub Actions, después de los portales
         if not a.sin_fotos:
             from . import fotos as _fotos
@@ -107,7 +115,7 @@ def main():
         print("duplicados:", duplicados.agrupar(db))
         resumen(db)
         return
-    if a.portal and not a.resumen and not a.recortar_fotos:  # un solo portal: el cierre va aparte
+    if solo_portal:  # un solo portal: el cierre va aparte
         recolectar.correr(PORTALES[a.portal], db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)
         return
     if not a.resumen and not a.sin_fotos:

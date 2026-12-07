@@ -25,7 +25,26 @@ concurrency:
   cancel-in-progress: false
 jobs:
   # Cada portal en su propio trabajo, al mismo tiempo (desde 5 dic 2026). Cada uno tiene hasta 6 h.
+  # Primero crea tablas, índices y permisos (una sola vez), para que los portales no choquen.
+  preparar:
+    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.recortar_fotos }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: recolector
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m recolector --preparar
+
   portales:
+    needs: preparar
     if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.recortar_fotos }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
