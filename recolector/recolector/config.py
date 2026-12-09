@@ -67,6 +67,17 @@ ESTADOS_PORTAL = {
 }
 
 
+# REMAX solo en los estados donde los otros dos portales tienen pocos anuncios (Alberto, 9 dic 2026).
+# Clave = estado como en ZONAS; valor = nombre que usa remax.com.ve en el filtro ?ubi=<Estado>, VEN
+ESTADOS_REMAX = {
+    "tachira": "Táchira",
+    "trujillo": "Trujillo",
+    "monagas": "Monagas",
+    "anzoategui": "Anzoátegui",
+    "sucre": "Sucre",
+}
+
+
 def zonas(portal):
     """Estados con el nombre que usa ese portal -> ciudades."""
     alias = ESTADOS_PORTAL.get(portal, {})
@@ -76,7 +87,8 @@ def zonas(portal):
 # Tiempo máximo por portal en cada corrida (minutos). Si se pasa, la corrida se corta sin marcar bajas
 # y al día siguiente sigue donde quedó (las propiedades ya leídas no se vuelven a leer).
 # Desde 5 dic 2026 cada portal corre en su propio trabajo de GitHub Actions, en paralelo (máx. 6 h cada uno).
-LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "300")), "century21": int(os.getenv("LIMITE_C21", "300"))}
+LIMITE_MINUTOS = {"rentahouse": int(os.getenv("LIMITE_RAH", "300")), "century21": int(os.getenv("LIMITE_C21", "300")),
+                  "remax": int(os.getenv("LIMITE_REMAX", "300"))}
 # Hora (UTC) en que los portales dejan de recolectar, pase lo que pase, para que la corrida termine
 # antes de las 6:30 a. m. de Venezuela (decisión de Alberto, 5 dic 2026: ventana 12:30 a 6:30 a. m. VET).
 # 10:00 UTC = 6:00 a. m. VET; deja ~30 min para bajas, limpieza y el trabajo de cierre. Vacío = sin hora tope.

@@ -340,7 +340,7 @@ function clasificar(r){
   if(/terreno|parcela|\blote/.test(x))return {cat:"Residencial",type:"Terreno"};
   return {cat:"Residencial",type:"Otro"};
 }
-const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House"};
+const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House",remax:"REMAX Venezuela"};
 async function cargar(){
   const cols="id,portal,url,titulo,descripcion,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id";
   const [props,fotos]=await Promise.all([
