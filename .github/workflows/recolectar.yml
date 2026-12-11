@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        portal: [rentahouse, century21]
+        portal: [rentahouse, century21, remax]
     defaults:
       run:
         working-directory: recolector
