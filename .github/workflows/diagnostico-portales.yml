@@ -1,51 +1,35 @@
 name: Diagnóstico portales (temporal)
 on:
   pull_request:
-    paths: [".github/workflows/diagnostico-portales.yml"]
+    paths: [".github/workflows/diagnostico-portales.yml", "recolector/recolector/portales/mlscaracas.py"]
 jobs:
   probar:
     runs-on: ubuntu-latest
     steps:
-      - run: pip install -q requests beautifulsoup4
-      - name: Probar MLS Caracas
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r recolector/requirements.txt
+      - name: Probar lector MLS Caracas
+        working-directory: recolector
         run: |
           python - <<'PY'
-          import re, json, requests
+          import itertools, json, logging
+          logging.basicConfig(level=logging.INFO)
+          from recolector.http import Cliente
+          from recolector.portales import PORTALES
+          from recolector.fotos import Almacen
+          p = PORTALES["mlscaracas"]; h = Cliente()
+          res = list(itertools.islice(p.listar(h), 15))
+          print(json.dumps(res[:2], ensure_ascii=False, indent=1)); print("listados:", len(res))
+          for x in [res[0], res[7], res[14]]:
+              f = p.ficha(h, x)
+              if not f: print("SIN FICHA", x["url"]); continue
+              crudo = f.pop("datos_crudos"); n = len(f["fotos"]); f["fotos"] = f["fotos"][:2]
+              print(json.dumps(f, ensure_ascii=False, indent=1)[:2500]); print("fotos:", n)
+              if f["fotos"]:
+                  r = h.get(f["fotos"][0]); print("FOTO", r.status_code, r.headers.get("content-type"), len(r.content))
+          r = h.get("https://mlscaracas.com/search?business_type%5B0%5D=for_rent&order_by=created_at&order=desc&page=1&for_sale=0&for_rent=1&for_temporary_rent=0&for_transfer=0&lax_business_type=1")
           from bs4 import BeautifulSoup
-          UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
-          s = requests.Session(); s.headers["User-Agent"] = UA
-          def g(u):
-              r = s.get(u, timeout=30); print(f"\n##### {r.status_code} {u} -> {r.url} len={len(r.text)}"); return r
-          r = g("https://bolsainmobiliariacaracas.com/robots.txt"); print(r.text[:500])
-          u = "https://mlscaracas.com/search?business_type%5B0%5D=for_sale&order_by=created_at&order=desc&page=2&for_sale=1&for_rent=0&for_temporary_rent=0&for_transfer=0&lax_business_type=1"
-          r = g(u); so = BeautifulSoup(r.text, "html.parser")
-          print("TAGS", [x.get_text() for x in so.select(".c-tags .tag2")][:12])
-          print("UBIC", [x.get_text() for x in so.select(".location")][:12])
-          u = u.replace("page=2", "page=400"); r = g(u); print("FICHAS400", len(BeautifulSoup(r.text,"html.parser").select(".item .code .num")))
-          r = g("https://bolsainmobiliariacaracas.com/casa-venta-caurimare-caracas/1617529")
-          for m in sorted(set(re.findall(r"[a-z]+\.wasi\.co/[^\"' )]+", r.text))): print("W", m[:160])
-          so = BeautifulSoup(r.text, "html.parser")
-          for e in so.select("[data-src], [data-image], [data-original], a[href*='wasi.co/inmuebles'], .gallery img, [class*=galer] img, [class*=slide] img")[:20]:
-              print("G", e.name, e.get("class"), {k:v[:120] for k,v in e.attrs.items() if k in ("src","data-src","href","data-image","data-original")})
-          print("AGENTE", re.sub(r"\s+"," ", " ".join(x.get_text(" ") for x in so.select("[class*=agent], [class*=asesor], [class*=contact]")))[:600])
-          raise SystemExit
-          g("https://mlscaracas.com/")
-          print("COOKIES", list(s.cookies.keys()))
-          r = g("https://mlscaracas.com/s/ventas?page=150")
-          urls = list(dict.fromkeys(a["href"] for a in BeautifulSoup(r.text,"html.parser").select("a[href]") if re.search(r"/\d{6,}$", a["href"])))
-          for url in urls[:3] + ["https://bolsainmobiliariacaracas.com/casa-venta-caurimare-caracas/1617529", "https://bolsainmobiliariacaracas.com/apartamento-alquiler-la-castellana-caracas/10630486", "https://mlscaracas.com/apartamento-alquiler-la-castellana-caracas/10630486"]:
-              r = g(url)
-              if r.status_code == 200: break
-          sopa = BeautifulSoup(r.text, "html.parser")
-          for sc in sopa.select('script[type="application/ld+json"]'): print("LD", sc.string[:1500] if sc.string else "")
-          for m in sopa.select("meta[property^='og:'], meta[name='description']"): print("META", m.get("property") or m.get("name"), (m.get("content") or "")[:200])
-          print("LATLON", re.findall(r".{40}(?:lat|lng|latitude|longitude)[\"']?\s*[:=]\s*[\"']?-?\d+\.\d+.{20}", r.text)[:6])
-          imgs = re.findall(r"https?://[^\"' ]+\.(?:jpg|jpeg|png|webp)", r.text)
-          print("IMGS", len(set(imgs)), list(dict.fromkeys(imgs))[:14])
-          t = " ".join(sopa.get_text(" ").split())
-          i = t.find("INMUEBLES DESTACADOS"); print("TEXTO", t[:i][-4000:])
-          for e in sopa.select("[class*=feature], [class*=detail], [class*=info], [class*=agent], [class*=asesor], [id*=map], [data-lat], iframe"):
-              print("EL", e.name, e.get("class"), e.get("id"), re.sub(r"\s+"," ",e.get_text(" "))[:150], {k:v for k,v in e.attrs.items() if k.startswith("data") or k=="src"})
-          for sel in ["table", "ul.list-info", ".features", ".caracteristicas", "dl"]:
-              for e in sopa.select(sel)[:3]: print("SEL", sel, re.sub(r"\s+"," ",str(e))[:800])
+          print("ALQ tags", [t.get_text(strip=True) for t in BeautifulSoup(r.text,"html.parser").select(".c-tags .tag2")][:12])
           PY
