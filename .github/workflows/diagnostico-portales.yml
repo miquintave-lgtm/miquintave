@@ -16,8 +16,13 @@ jobs:
           s = requests.Session(); s.headers["User-Agent"] = UA
           def g(u):
               r = s.get(u, timeout=30); print(f"\n##### {r.status_code} {u} -> {r.url} len={len(r.text)}"); return r
-          for url in ["https://mlscaracas.com/casa-venta-caurimare-caracas/1617529", "https://mlscaracas.com/consultorio-venta-la-campina-caracas/2306925"]:
+          g("https://mlscaracas.com/")
+          print("COOKIES", list(s.cookies.keys()))
+          r = g("https://mlscaracas.com/s/ventas?page=150")
+          urls = list(dict.fromkeys(a["href"] for a in BeautifulSoup(r.text,"html.parser").select("a[href]") if re.search(r"/\d{6,}$", a["href"])))
+          for url in urls[:3] + ["https://bolsainmobiliariacaracas.com/casa-venta-caurimare-caracas/1617529", "https://bolsainmobiliariacaracas.com/apartamento-alquiler-la-castellana-caracas/10630486", "https://mlscaracas.com/apartamento-alquiler-la-castellana-caracas/10630486"]:
               r = g(url)
+              if r.status_code == 200: break
           sopa = BeautifulSoup(r.text, "html.parser")
           for sc in sopa.select('script[type="application/ld+json"]'): print("LD", sc.string[:1500] if sc.string else "")
           for m in sopa.select("meta[property^='og:'], meta[name='description']"): print("META", m.get("property") or m.get("name"), (m.get("content") or "")[:200])
