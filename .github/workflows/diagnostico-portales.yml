@@ -1,0 +1,46 @@
+name: Diagnóstico portales (temporal)
+on:
+  pull_request:
+    paths: [".github/workflows/diagnostico-portales.yml"]
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q requests beautifulsoup4
+      - name: Probar portales
+        run: |
+          python - <<'PY'
+          import re, requests
+          from bs4 import BeautifulSoup
+          UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+          s = requests.Session(); s.headers["User-Agent"] = UA
+          def ver(u, cuerpo=300, buscar=None):
+              try:
+                  r = s.get(u, timeout=30)
+              except Exception as e:
+                  print("ERROR", u, e); return None
+              t = r.text
+              sopa = BeautifulSoup(t, "html.parser")
+              titulo = (sopa.title.string or "").strip()[:90] if sopa.title else ""
+              print(f"\n### {r.status_code} {u} -> {r.url} len={len(t)} title={titulo!r}")
+              if u.endswith("robots.txt"):
+                  print(t[:600])
+              elif buscar:
+                  for m in sorted(set(re.findall(buscar, t)))[:40]:
+                      print("   ", m)
+              else:
+                  print("   ", " ".join(sopa.get_text(" ").split())[:cuerpo])
+              return r
+          ver("https://tunuevoinmueble.com/robots.txt")
+          ver("https://tunuevoinmueble.com/", buscar=r'(?:action|href|src)="([^"]*(?:search|buscar|propert|api|estado|_next)[^"]*)"')
+          ver("https://tunuevoinmueble.com/", buscar=r'https?://[a-z0-9.-]*api[a-z0-9./_-]*')
+          ver("https://www.mlscaracas.com/robots.txt")
+          ver("https://www.mlscaracas.com/", 500)
+          ver("https://listado.mercadolibre.com.ve/inmuebles/venta/tachira/", 400)
+          ver("https://www.rexup.net/", 400)
+          ver("https://rexup.net/robots.txt")
+          ver("https://www.inmueblesconlupa.com/robots.txt")
+          ver("https://propiedash.com/robots.txt")
+          ver("https://casa.mitula.com.ve/st-barinas", 500)
+          ver("https://www.tuinmueble.com.ve/", 300)
+          PY
