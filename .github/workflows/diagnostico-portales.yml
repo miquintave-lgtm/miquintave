@@ -1,0 +1,45 @@
+name: Diagnóstico portales (temporal)
+on:
+  pull_request:
+    paths: [".github/workflows/diagnostico-portales.yml"]
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q requests beautifulsoup4
+      - name: Probar MLS Caracas
+        run: |
+          python - <<'PY'
+          import re, json, requests
+          from bs4 import BeautifulSoup
+          UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+          s = requests.Session(); s.headers["User-Agent"] = UA
+          def g(u):
+              r = s.get(u, timeout=30); print(f"\n##### {r.status_code} {u} -> {r.url} len={len(r.text)}"); return r
+          for u in ["https://mlscaracas.com/s/ventas", "https://mlscaracas.com/s/ventas?page=2", "https://mlscaracas.com/s/alquileres?page=500"]:
+              r = g(u); sopa = BeautifulSoup(r.text, "html.parser")
+              t = " ".join(sopa.get_text(" ").split())
+              m = re.findall(r"[\d.,]+ (?:resultados|inmuebles|propiedades|Resultados|Inmuebles)", t); print("CUENTA", m[:5])
+              enl = [a["href"] for a in sopa.select("a[href]") if re.search(r"/\d{6,}$", a["href"])]
+              print("FICHAS", len(set(enl)), list(dict.fromkeys(enl))[:5])
+              pag = [a["href"] for a in sopa.select("a[href*='page=']")]; print("PAG", pag[:8])
+              if enl:
+                  a = sopa.find("a", href=enl[0]); c = a
+                  for _ in range(4):
+                      if c.parent: c = c.parent
+                  print("TARJETA", re.sub(r"\s+", " ", str(c))[:2500])
+          url = None
+          r = g("https://mlscaracas.com/s/ventas?page=3"); sopa = BeautifulSoup(r.text, "html.parser")
+          url = [a["href"] for a in sopa.select("a[href]") if re.search(r"/\d{6,}$", a["href"])][0]
+          if url.startswith("/"): url = "https://mlscaracas.com" + url
+          r = g(url); sopa = BeautifulSoup(r.text, "html.parser")
+          for sc in sopa.select('script[type="application/ld+json"]'): print("LD", sc.string[:1500] if sc.string else "")
+          for m in sopa.select("meta[property^='og:'], meta[name='description']"): print("META", m.get("property") or m.get("name"), (m.get("content") or "")[:200])
+          print("LATLON", re.findall(r".{40}(?:lat|lng|latitude|longitude)[\"']?\s*[:=]\s*[\"']?-?\d+\.\d+.{20}", r.text)[:6])
+          imgs = re.findall(r"https?://[^\"' ]+\.(?:jpg|jpeg|png|webp)", r.text)
+          print("IMGS", len(set(imgs)), list(dict.fromkeys(imgs))[:14])
+          t = " ".join(sopa.get_text(" ").split())
+          i = t.find("Código"); print("TEXTO", t[max(0,i-1500):i+2500])
+          for sel in ["table", "ul.list-info", ".features", ".caracteristicas", "dl"]:
+              for e in sopa.select(sel)[:3]: print("SEL", sel, re.sub(r"\s+"," ",str(e))[:800])
+          PY
