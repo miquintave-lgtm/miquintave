@@ -31,16 +31,14 @@ jobs:
               else:
                   print("   ", " ".join(sopa.get_text(" ").split())[:cuerpo])
               return r
-          ver("https://tunuevoinmueble.com/robots.txt")
-          ver("https://tunuevoinmueble.com/", buscar=r'(?:action|href|src)="([^"]*(?:search|buscar|propert|api|estado|_next)[^"]*)"')
-          ver("https://tunuevoinmueble.com/", buscar=r'https?://[a-z0-9.-]*api[a-z0-9./_-]*')
-          ver("https://www.mlscaracas.com/robots.txt")
-          ver("https://www.mlscaracas.com/", 500)
-          ver("https://listado.mercadolibre.com.ve/inmuebles/venta/tachira/", 400)
-          ver("https://www.rexup.net/", 400)
-          ver("https://rexup.net/robots.txt")
-          ver("https://www.inmueblesconlupa.com/robots.txt")
-          ver("https://propiedash.com/robots.txt")
-          ver("https://casa.mitula.com.ve/st-barinas", 500)
-          ver("https://www.tuinmueble.com.ve/", 300)
+          r = ver("https://mlscaracas.com/", 200)
+          sopa = BeautifulSoup(r.text, "html.parser")
+          txt = " ".join(sopa.get_text(" ").split())
+          for k in ["Estado", "Ubicaci", "Ciudad", "Zona"]:
+              i = txt.find(k)
+              if i >= 0: print("CTX", k, ":", txt[i:i+900])
+          hrefs = sorted(set(a["href"] for a in sopa.select("a[href]")))
+          print("LINKS:", len(hrefs))
+          for h in hrefs[:200]: print("  ", h)
+          ver("https://mlscaracas.com/sitemap.xml", buscar=r"<loc>([^<]+)</loc>")
           PY
