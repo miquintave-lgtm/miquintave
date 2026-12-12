@@ -16,6 +16,19 @@ jobs:
           s = requests.Session(); s.headers["User-Agent"] = UA
           def g(u):
               r = s.get(u, timeout=30); print(f"\n##### {r.status_code} {u} -> {r.url} len={len(r.text)}"); return r
+          r = g("https://bolsainmobiliariacaracas.com/robots.txt"); print(r.text[:500])
+          u = "https://mlscaracas.com/search?business_type%5B0%5D=for_sale&order_by=created_at&order=desc&page=2&for_sale=1&for_rent=0&for_temporary_rent=0&for_transfer=0&lax_business_type=1"
+          r = g(u); so = BeautifulSoup(r.text, "html.parser")
+          print("TAGS", [x.get_text() for x in so.select(".c-tags .tag2")][:12])
+          print("UBIC", [x.get_text() for x in so.select(".location")][:12])
+          u = u.replace("page=2", "page=400"); r = g(u); print("FICHAS400", len(BeautifulSoup(r.text,"html.parser").select(".item .code .num")))
+          r = g("https://bolsainmobiliariacaracas.com/casa-venta-caurimare-caracas/1617529")
+          for m in sorted(set(re.findall(r"[a-z]+\.wasi\.co/[^\"' )]+", r.text))): print("W", m[:160])
+          so = BeautifulSoup(r.text, "html.parser")
+          for e in so.select("[data-src], [data-image], [data-original], a[href*='wasi.co/inmuebles'], .gallery img, [class*=galer] img, [class*=slide] img")[:20]:
+              print("G", e.name, e.get("class"), {k:v[:120] for k,v in e.attrs.items() if k in ("src","data-src","href","data-image","data-original")})
+          print("AGENTE", re.sub(r"\s+"," ", " ".join(x.get_text(" ") for x in so.select("[class*=agent], [class*=asesor], [class*=contact]")))[:600])
+          raise SystemExit
           g("https://mlscaracas.com/")
           print("COOKIES", list(s.cookies.keys()))
           r = g("https://mlscaracas.com/s/ventas?page=150")
