@@ -1,0 +1,38 @@
+name: Diagnóstico REMAX (temporal)
+on:
+  pull_request:
+    paths: [".github/workflows/diagnostico-remax.yml", "recolector/recolector/portales/remax.py"]
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r recolector/requirements.txt
+      - name: Probar remax.com.ve desde GitHub
+        working-directory: recolector
+        run: |
+          python - <<'PY'
+          import requests
+          from bs4 import BeautifulSoup
+          from recolector import config
+          from recolector.http import Cliente
+          urls = ["https://www.remax.com.ve/robots.txt",
+                  "https://www.remax.com.ve/inmuebles/venta?ubi=Sucre%2C%20VEN&page=1",
+                  "https://www.remax.com.ve/inmuebles/venta?ubi=Sucre%2C+VEN"]
+          for ua in [config.USER_AGENT, None]:
+              s = Cliente().s if ua else requests.Session()
+              for u in urls:
+                  try:
+                      r = s.get(u, timeout=40)
+                  except Exception as e:
+                      print("ERROR", u, e); continue
+                  sopa = BeautifulSoup(r.text, "html.parser")
+                  print("UA" if ua else "sin-UA", r.status_code, r.url, len(r.text),
+                        "| title:", (sopa.title.string or "").strip()[:80] if sopa.title else None,
+                        "| tarjetas:", len(sopa.select(".inmueble-item")),
+                        "| server:", r.headers.get("server"), r.headers.get("cf-ray"))
+                  if "inmuebles" in u and not sopa.select(".inmueble-item"):
+                      print("   cuerpo:", " ".join(sopa.get_text(" ").split())[:600])
+          PY
