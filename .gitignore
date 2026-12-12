@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 datos/
 .env
+recolector/mac/.env
+recolector/mac/remax.log*
