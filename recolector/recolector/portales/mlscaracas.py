@@ -8,6 +8,8 @@ Las fichas de mlscaracas.com responden 404 ("No se encontró inmueble"); la mism
 en bolsainmobiliariacaracas.com, sitio del mismo operador (Agentes Asociados Inmobiliaria, J-50184901-3),
 que es el que el propio sitemap de MLS Caracas enlaza. Ficha: JSON-LD (nombre, descripción, coordenadas),
 bloque .list-info-1a con "Etiqueta: valor" y fotos en image.wasi.co (clave en base64).
+Si no hay ficha pública (~70 %), se guarda lo de la tarjeta del listado (Portal.basica) y el enlace va a
+mlscaracas.com/search?match=<código>, que muestra ese anuncio.
 """
 import base64
 import html
@@ -86,6 +88,14 @@ class MLSCaracas(Portal):
                     precio_txt = precio.get_text(" ", strip=True) if precio else ""
                     tags = [x.get_text(strip=True) for x in t.select(".c-tags span")]
                     ubic = t.select_one(".location")
+                    cifras = {}
+                    for inf in t.select(".options .inf"):
+                        c = inf.select_one(".cant")
+                        if c:
+                            etiqueta = normalizar(inf.get_text(" ", strip=True).replace(c.get_text(strip=True), "", 1))
+                            cifras[etiqueta] = c.get_text(strip=True)
+                    img = t.select_one("figure img[src]")
+                    mi = RE_IMG.search(img["src"]) if img else None
                     yield {
                         "id_portal": m.group(2),
                         "url": f"{FICHAS}/{m.group(1)}/{m.group(2)}",
@@ -95,20 +105,75 @@ class MLSCaracas(Portal):
                         "vistas": None,
                         "dias_publicada": None,
                         "parcial": {"operacion": op, "tipo": tags[0] if tags else "",
-                                    "ubicacion": ubic.get_text(" ", strip=True).replace("En:", "").strip() if ubic else ""},
+                                    "ubicacion": ubic.get_text(" ", strip=True).replace("En:", "").strip() if ubic else "",
+                                    "titulo": a.get_text(" ", strip=True), "slug": m.group(1), "cifras": cifras,
+                                    "precio_txt": precio_txt, "foto": mi.group(1) if mi else None},
                     }
                 log.info("mlscaracas %s página %d: %d tarjetas", op, pagina, nuevos)
                 if not tarjetas or nuevos == 0:
                     break
 
+    def basica(self, resumen):
+        """Anuncio solo con lo que trae la tarjeta del listado: sin mapa y con 1 foto.
+        El enlace va al buscador de MLS Caracas filtrado por el código del anuncio."""
+        p = resumen.get("parcial") or {}
+        if not p.get("titulo"):
+            return None
+        cifras = p.get("cifras") or {}
+        def cifra(*claves):
+            for k, v in cifras.items():
+                if any(k.startswith(c) for c in claves):
+                    return numero(v) or None
+            return None
+        # slug: {tipo}-{venta|alquiler}-{zona}-{ciudad}
+        m = re.search(r"-(?:venta|alquiler|permuta)-(.+)$", p.get("slug", ""))
+        resto = (m.group(1) if m else "").split("-")
+        ubic = [x.strip() for x in p.get("ubicacion", "").split(",")]
+        ciudad = ubic[0] if ubic and ubic[0] else (resto[-1].title() if resto else None)
+        zona = " ".join(resto[:-1]).title() if len(resto) > 1 else None
+        fotos = []
+        if p.get("foto"):
+            bucket, key = clave_foto(p["foto"])
+            if key:
+                fotos.append(url_foto(bucket, key))
+        return {
+            "url": f"{LISTADO}/search?match={resumen['id_portal']}",
+            "titulo": p["titulo"],
+            "descripcion": None,
+            "operacion": p.get("operacion") or "venta",
+            "tipo": normalizar(p.get("tipo", "")),
+            "precio": resumen.get("precio"),
+            "moneda": resumen.get("moneda"),
+            "habitaciones": cifra("habitacion"),
+            "banos": cifra("bano"),
+            "estacionamientos": None,
+            "m2_construccion": cifra("area"),
+            "m2_terreno": None,
+            "estado": ubic[1] if len(ubic) > 1 else None,
+            "ciudad": ciudad,
+            "sector": zona,
+            "direccion": None,
+            "lat": None,
+            "lon": None,
+            "agente": None,
+            "agente_telefono": None,
+            "oficina": None,
+            "caracteristicas": {"solo_listado": True, "tarjeta": cifras},
+            "video_url": None,
+            "fecha_publicacion": None,
+            "fecha_modificacion": None,
+            "fotos": fotos,
+            "datos_crudos": {"tarjeta": p},
+        }
+
     def ficha(self, http, resumen):
         r = http.get(resumen["url"])
-        if r.status_code == 404:
-            return None
         sopa = BeautifulSoup(r.text, "html.parser")
-        bloque = sopa.select_one(".list-info-1a")
+        bloque = sopa.select_one(".list-info-1a") if r.status_code != 404 else None
         if not bloque:
-            return None  # "No se encontró inmueble"
+            # ~70 % de los anuncios no tienen ficha pública ("No se encontró inmueble" en los dos sitios).
+            # Decisión de Alberto (13 dic 2026): mostrarlos igual con los datos de la tarjeta del listado.
+            return self.basica(resumen)
         datos = datos_ficha(" ".join(bloque.get_text(" ").split()).replace("Detalles del inmueble", ""))
 
         ld = {}
