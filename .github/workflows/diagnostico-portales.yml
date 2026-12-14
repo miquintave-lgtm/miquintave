@@ -6,7 +6,8 @@ jobs:
   probar:
     runs-on: ubuntu-latest
     steps:
-      - run: |
+      - shell: bash {0}
+        run: |
           for u in "https://mlscaracas.com/robots.txt" "https://mlscaracas.com/search?business_type%5B0%5D=for_rent&order_by=created_at&order=desc&page=1&for_sale=0&for_rent=1&for_temporary_rent=0&for_transfer=0&lax_business_type=1" "https://mlscaracas.com/search?business_type%5B0%5D=for_sale&order_by=created_at&order=desc&page=26&for_sale=1&for_rent=0&for_temporary_rent=0&for_transfer=0&lax_business_type=1" "https://bolsainmobiliariacaracas.com/casa-venta-caurimare-caracas/1617529"; do
             echo "== $u"; curl -s -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36" -o /tmp/p.html -w "%{http_code} %{size_download}\n" "$u"; grep -o '<title>[^<]*' /tmp/p.html | head -1; grep -c 'class="item"' /tmp/p.html; sed 's/<[^>]*>/ /g' /tmp/p.html | tr -s ' \n' ' ' | head -c 300; echo
           done
