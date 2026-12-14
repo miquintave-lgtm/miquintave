@@ -16,6 +16,7 @@ import html
 import json
 import logging
 import re
+import time
 
 from bs4 import BeautifulSoup
 
@@ -70,9 +71,17 @@ class MLSCaracas(Portal):
                 url = (f"{LISTADO}/search?business_type%5B0%5D={negocio}&order_by=created_at&order=desc"
                        f"&page={pagina}&for_sale={int(op == 'venta')}&for_rent={int(op == 'alquiler')}"
                        "&for_temporary_rent=0&for_transfer=0&lax_business_type=1")
-                r = http.get(url)
-                sopa = BeautifulSoup(r.text, "html.parser")
-                tarjetas = sopa.select(".item")
+                # Una página vacía puede ser el final o un fallo pasajero del sitio (el 14 dic dio 0 tarjetas
+                # a mitad del listado y cortó la corrida): se reintenta dos veces antes de darla por final.
+                for intento in range(3):
+                    r = http.get(url)
+                    sopa = BeautifulSoup(r.text, "html.parser")
+                    tarjetas = sopa.select(".item")
+                    if tarjetas or (r.status_code == 200 and "No se encontraron" in r.text):
+                        break
+                    if intento < 2:
+                        log.warning("mlscaracas %s página %d vacía (HTTP %s), reintento", op, pagina, r.status_code)
+                        time.sleep(30)
                 nuevos = 0
                 for t in tarjetas:
                     a = t.select_one(".i-head a[href]") or t.select_one("a[href]")
