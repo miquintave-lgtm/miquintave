@@ -22,6 +22,12 @@ def resumen(db):
         print(f"{r['portal']:12} activas {r['activas']:5}  histórico {r['total']:5}")
     f = db.fila("SELECT COUNT(*) AS n, SUM(bytes) AS b FROM fotos WHERE archivo IS NOT NULL")
     print(f"fotos guardadas: {f['n']}  ({(f['b'] or 0) / 1e6:.1f} MB en WebP)")
+    if db.pg:  # espacio en Supabase: el plan gratis llega a 500 MB
+        t = db.fila("SELECT pg_database_size(current_database()) AS b")
+        print(f"base de datos Supabase: {t['b'] / 1e6:.0f} MB de 500 MB del plan gratis")
+        for r in db.filas("""SELECT relname AS tabla, pg_total_relation_size(relid) AS b
+                             FROM pg_statio_user_tables ORDER BY 2 DESC LIMIT 6"""):
+            print(f"  {r['tabla']:14} {r['b'] / 1e6:6.0f} MB")
     c = db.fila("""SELECT COUNT(*) AS anuncios,
                           COUNT(NULLIF(TRIM(agente), '')) AS con_nombre,
                           COUNT(DISTINCT NULLIF(TRIM(agente), '')) AS nombres,
