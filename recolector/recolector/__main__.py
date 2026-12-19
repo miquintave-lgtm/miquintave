@@ -10,12 +10,14 @@ cada portal en paralelo y al final un trabajo de cierre hace lo demás.
 import argparse
 import logging
 
-from . import duplicados, recolectar
+from . import ciudades, duplicados, recolectar
 from .db import DB
 from .portales import PORTALES
 
 
 def resumen(db):
+    if db.pg:  # la página baja solo la ciudad elegida: necesita ciudad_web y portada al día
+        print("página (ciudad_web, portada) actualizadas:", ciudades.actualizar(db))
     print("\n=== Resumen ===")
     for r in db.filas("""SELECT portal, COUNT(*) AS total, SUM(activa) AS activas
                          FROM propiedades GROUP BY portal"""):
@@ -43,35 +45,10 @@ def resumen(db):
                          FROM propiedades WHERE activa = 1 GROUP BY portal"""):
         print(f"  {r['portal']:12} agentes {r['nombres']}  teléfonos {r['telefonos']}")
     print("activas por ciudad (como en la página):")
-    import re
-    import unicodedata
-
-    def sin_tilde(x):
-        return "".join(ch for ch in unicodedata.normalize("NFD", (x or "").lower()) if unicodedata.category(ch) != "Mn")
-    # Igual que ESTADOS_NUEVOS en web/index.html: primero por estado, al final por nombre de ciudad.
-    nuevos = [("Margarita", "nueva esparta|margarita", "porlamar|pampatar|juan griego|la asuncion"),
-              ("Falcón", "falcon", r"punto fijo|coro\b|tucacas|chichiriviche"),
-              ("Anzoátegui", "anzoategui", "lecheria|puerto la cruz|barcelona|el tigre"),
-              ("Táchira", "tachira", "san cristobal"), ("Mérida", "merida", "merida"),
-              ("Yaracuy", "yaracuy", "san felipe"),
-              ("La Guaira", "la guaira|vargas", "catia la mar|macuto|caraballeda|naiguata"),
-              ("Monagas", "monagas", "maturin"), ("Trujillo", "trujillo", "valera"),
-              ("Barinas", "barinas", "barinas"), ("Sucre", "sucre", "cumana|carupano"),
-              ("Bolívar", "bolivar", "puerto ordaz|ciudad guayana|ciudad bolivar|san felix"),
-              ("Guárico", "guarico", "san juan de los morros|calabozo|valle de la pascua"),
-              ("Cojedes", "cojedes", "san carlos|tinaquillo"), ("Apure", "apure", "san fernando de apure")]
-    reglas = [("Acarigua", "portuguesa|acarigua|araure"), ("Valencia", "carabobo|valencia|naguanagua|san diego"),
-              ("Maracaibo", "zulia|maracaibo"), ("Maracay", "aragua|maracay|turmero"),
-              ("Caracas", "distrito|caracas|chacao|baruta|hatillo|petare"),
-              ("Miranda", "miranda|los teques|guarenas|guatire|higuerote|carrizal|san antonio de los altos")]
     cuenta = {}
     for r in db.filas("""SELECT estado, ciudad, COUNT(*) AS n FROM propiedades
                          WHERE activa = 1 GROUP BY estado, ciudad"""):
-        t = f"{r['estado'] or ''} {r['ciudad'] or ''}".lower()
-        est = sin_tilde(r["estado"])
-        c = (next((n for n, rx, _ in nuevos if est and re.search(rx, est)), None)
-             or next((nombre for nombre, rx in reglas if re.search(rx, t)), None)
-             or next((n for n, _, rx in nuevos if re.search(rx, sin_tilde(t))), "Barquisimeto"))
+        c = ciudades.ciudad_web(r["estado"], r["ciudad"])
         cuenta[c] = cuenta.get(c, 0) + r["n"]
     for c, n in sorted(cuenta.items(), key=lambda x: -x[1]):
         print(f"  {c:14} {n}")

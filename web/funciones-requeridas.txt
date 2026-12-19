@@ -11,3 +11,5 @@ const ESTADOS_NUEVOS=|Estados nuevos (todo el país, 5 dic 2026)
 const FONDOS=|Fondo con foto típica de cada ciudad
 async function todas(path,clave)|Carga por clave (evita timeout de Supabase)
 function contarVisita(pagina,datos)|Contador de inicio y búsquedas
+async function cargarDescripcion(p)|Descripción al abrir la ficha (página rápida, 19 dic 2026)
+function cargarCiudad(c)|Carga solo la ciudad elegida (página rápida, 19 dic 2026)

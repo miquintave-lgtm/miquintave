@@ -35,3 +35,17 @@ GRANT SELECT (propiedad_id, fecha, tipo, detalle) ON eventos TO anon, authentica
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS pagina TEXT;
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS ciudad TEXT;
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS busqueda TEXT
+
+;
+
+-- Página más rápida (19 dic 2026): baja solo la ciudad elegida y sin la descripción (se pide al abrir la ficha).
+-- El cierre llena ciudad_web (como ciudadDe() de la página) y portada (foto 0), ver recolector/ciudades.py.
+ALTER TABLE propiedades ADD COLUMN IF NOT EXISTS ciudad_web TEXT;
+ALTER TABLE propiedades ADD COLUMN IF NOT EXISTS portada TEXT;
+CREATE INDEX IF NOT EXISTS idx_prop_ciudad ON propiedades (ciudad_web, portal, id) WHERE activa = 1;
+GRANT SELECT (ciudad_web, portada) ON propiedades TO anon, authenticated;
+-- Cuántos anuncios tiene cada ciudad (para el inicio), sin bajar los anuncios.
+CREATE OR REPLACE VIEW conteo_ciudades WITH (security_invoker = true) AS
+  SELECT ciudad_web AS ciudad, COUNT(DISTINCT COALESCE(grupo_id, id)) AS n
+  FROM propiedades WHERE activa = 1 AND precio > 0 AND ciudad_web IS NOT NULL GROUP BY ciudad_web;
+GRANT SELECT ON conteo_ciudades TO anon, authenticated
