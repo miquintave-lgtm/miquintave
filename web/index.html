@@ -341,33 +341,52 @@ function clasificar(r){
   return {cat:"Residencial",type:"Otro"};
 }
 const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House",remax:"REMAX Venezuela",mlscaracas:"MLS Caracas"};
-async function cargar(){
-  const cols="id,portal,url,titulo,descripcion,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id";
-  const [props,fotos]=await Promise.all([
-    todas(`propiedades?select=${cols}&precio=gt.0`,"id"),
-    todas(`fotos?select=propiedad_id,archivo&posicion=eq.0`,"propiedad_id").catch(()=>[])
-  ]);
+// Desde el 19 dic 2026 la página baja solo la ciudad elegida (antes bajaba los ~18.000 anuncios y tardaba ~20 s).
+// La descripción y las comodidades se piden al abrir la ficha; para las categorías basta el "Estilo" (columna estilo). ciudad_web y portada las llena el recolector (recolector/ciudades.py).
+const COLS="id,portal,url,titulo,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,estilo,primera_vez_visto,grupo_id,ciudad_web,portada";
+const CIUDAD_CARGA={}, CONTEO={}, GRUPOS=new Set();
+async function cargarConteos(){
+  for(let i=0;i<2;i++){try{(await api("conteo_ciudades?select=ciudad,n")).forEach(r=>CONTEO[r.ciudad]=r.n);return}catch(e){}}
+}
+function cargarCiudad(c){
+  if(!CIUDAD_CARGA[c]){
+    // Varias consultas a la vez (por portal y operación) para que Caracas, con ~11.000 anuncios, también cargue rápido.
+    const ops=["operacion=eq.alquiler","or=(operacion.is.null,operacion.neq.alquiler)"];
+    const pedidos=Object.keys(PORTAL_NOMBRE).flatMap(pt=>ops.map(op=>todas(`propiedades?select=${COLS}&precio=gt.0&ciudad_web=eq.${encodeURIComponent(c)}&portal=eq.${pt}&${op}`,"id")));
+    CIUDAD_CARGA[c]=Promise.all(pedidos).then(l=>agregar(l.flat(),c)).catch(e=>{delete CIUDAD_CARGA[c];throw e});
+    CIUDAD_CARGA[c].then(()=>CIUDAD_LISTA.add(c),()=>{});
+  }
+  return CIUDAD_CARGA[c];
+}
+const CIUDAD_LISTA=new Set();
+function agregar(props,c){
   props.sort((a,b)=>(b.primera_vez_visto||"").localeCompare(a.primera_vez_visto||""));  // las más nuevas primero
-  const portada={};fotos.forEach(f=>portada[f.propiedad_id]=f.archivo);
-  const grupos=new Set();let n=0;
+  const nuevas=[];
   for(const r of props){
-    if(r.grupo_id){if(grupos.has(r.grupo_id))continue;grupos.add(r.grupo_id)}
-    const city=ciudadDe(r);
+    if(r.grupo_id){if(GRUPOS.has(r.grupo_id))continue;GRUPOS.add(r.grupo_id)}
+    const city=r.ciudad_web||c;
     const zone=esc(r.sector||cap((r.ciudad||"").toLowerCase())||city);
-    const {cat,type:tipo}=clasificar(r);
+    const {cat,type:tipo}=clasificar({...r,caracteristicas:{Estilo:r.estilo||""}});
     const m2=Math.round(r.m2_construccion||r.m2_terreno||0);
-    const id=++n;
     let h=0;for(const ch of r.id)h=(h*31+ch.charCodeAt(0))%360;
-    P.push({id,pid:r.id,op:r.operacion==="alquiler"?"alquiler":"venta",cat,type:tipo,price:Math.round(r.precio),
+    nuevas.push({pid:r.id,op:r.operacion==="alquiler"?"alquiler":"venta",cat,type:tipo,price:Math.round(r.precio),
       beds:r.habitaciones||0,baths:r.banos||0,m2,park:r.estacionamientos||0,city,zone,
       addr:esc([...new Set([r.direccion,r.sector,cap((r.ciudad||"").toLowerCase())].filter(Boolean))].join(", ")||"Dirección no indicada en el anuncio"),
-      lat:r.lat,lon:r.lon,v:0,agent:0,hue:h,am:amenidades(r.caracteristicas),doc:"Sin verificar",days:0,
-      titulo:esc(r.titulo||""),summary:esc((r.descripcion||"").slice(0,1500)),
-      since:r.primera_vez_visto||"",img:portada[r.id]?fotoURL(portada[r.id]):"",src:esc(r.url||""),portal:PORTAL_NOMBRE[r.portal]||esc(r.portal)});
+      lat:r.lat,lon:r.lon,v:0,agent:0,hue:h,doc:"Sin verificar",days:0,
+      titulo:esc(r.titulo||""),
+      since:r.primera_vez_visto||"",img:r.portada?fotoURL(r.portada):"",src:esc(r.url||""),portal:PORTAL_NOMBRE[r.portal]||esc(r.portal)});
   }
-  P.sort((a,b)=>(b.img?1:0)-(a.img?1:0));
-  P.forEach((p,i)=>p.id=i+1);
+  nuevas.sort((a,b)=>(b.img?1:0)-(a.img?1:0));
+  for(const p of nuevas){p.id=P.length+1;P.push(p)}
   calcularMedianas();
+}
+async function cargarDescripcion(p){
+  if(p.summary!==undefined)return p.summary;
+  try{const r=(await api(`propiedades?select=descripcion,caracteristicas&id=eq.${encodeURIComponent(p.pid)}`))[0]||{};p.summary=esc((r.descripcion||"").slice(0,1500));p.am=amenidades(r.caracteristicas)}catch(e){p.summary="";p.am=[]}
+  return p.summary;
+}
+async function cargar(){
+  await Promise.all([cargarConteos(),cargarCiudad("Barquisimeto"),cargarCiudad(state.city)]);
 }
 // ===== Precio comparado con la zona (mediana de US$/m², como hace Suelo) =====
 // Se agrupa por ciudad + zona + operación + tipo. Si la zona tiene pocos anuncios, se compara con la ciudad.
@@ -375,7 +394,7 @@ const MED={};
 const mediana=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
 const ppm=p=>p.m2>=15&&p.price>0?p.price/p.m2:0;
 function calcularMedianas(){
-  const g={};
+  const g={};for(const k in MED)delete MED[k];
   const add=(k,v)=>(g[k]=g[k]||[]).push(v);
   for(const p of P){const v=ppm(p);if(!v)continue;
     add(["z",p.city,p.zone,p.op,p.type].join("|"),v);
@@ -520,7 +539,7 @@ function viewHome(){
   <section class="block"><div class="wrap">
    <div class="sec-head"><div><div class="eyebrow">Ciudades</div><h2>Ciudades disponibles</h2></div></div>
    <div class="cities">
-    ${Object.keys(CIUDADES).map(c=>{const n=P.filter(p=>p.city===c).length;return `<a class="city${n?"":" soon"}" href="#resultados" data-city="${c}"><span class="live">${n?"● Activa":"Llegando"}</span><h3>${c}</h3><span class="num">${n?n.toLocaleString("es-VE")+" propiedades":"Cargando propiedades"}</span></a>`}).join("")}
+    ${Object.keys(CIUDADES).map(c=>{const n=CONTEO[c]||(CIUDAD_LISTA.has(c)?P.filter(p=>p.city===c).length:0);return `<a class="city${n?"":" soon"}" href="#resultados" data-city="${c}"><span class="live">${n?"● Activa":"Llegando"}</span><h3>${c}</h3><span class="num">${n?n.toLocaleString("es-VE")+" propiedades":"Cargando propiedades"}</span></a>`}).join("")}
    </div></div></section>`;
 }
 
@@ -582,9 +601,9 @@ function viewDetail(id){
      <ul>${checks.map(c=>`<li class="${c[1]?"":"no"}">${c[0]}</li>`).join("")}</ul>
      <p class="hint" style="margin:10px 0 0">${p.src?"Tomada de un anuncio público. Aún no la hemos revisado.":`Documento: ${p.doc}. Última revisión: hace ${Math.min(p.days,7)} días.`}</p></div>
     <h2 style="font-size:22px;margin-top:28px">Servicios y comodidades</h2>
-    <div class="amen">${p.am.map(x=>`<span>${x}</span>`).join("")}</div>
+    <div class="amen" id="amen">${(p.am||[]).map(x=>`<span>${x}</span>`).join("")}</div>
     <h2 style="font-size:22px;margin-top:28px">Descripción</h2>
-    <p class="desc">${p.src?`${p.summary||"El anuncio no trae descripción."} <span class="hint">Texto del anuncio original en ${p.portal}.</span>`:`${p.type} en ${p.zone}, cerca de comercios, colegios y transporte. ${p.beds?`Tiene ${p.beds} habitaciones y ${p.baths} baños, `:""}${p.m2} m² ${p.park?`y ${p.park} puesto${p.park>1?"s":""} de estacionamiento`:""}. Texto de ejemplo: aquí el dueño o el agente describe la propiedad con sus propias palabras.`}</p>
+    <p class="desc">${p.src?`<span id="desc">${p.summary===undefined?"Cargando descripción…":(p.summary||"El anuncio no trae descripción.")}</span> <span class="hint">Texto del anuncio original en ${p.portal}.</span>`:`${p.type} en ${p.zone}, cerca de comercios, colegios y transporte. ${p.beds?`Tiene ${p.beds} habitaciones y ${p.baths} baños, `:""}${p.m2} m² ${p.park?`y ${p.park} puesto${p.park>1?"s":""} de estacionamiento`:""}. Texto de ejemplo: aquí el dueño o el agente describe la propiedad con sus propias palabras.`}</p>
     ${p.src?"":`<h2 style="font-size:22px;margin-top:28px">Cerca de aquí</h2>
     <div class="amen"><span>Farmacia · 300 m</span><span>Supermercado · 600 m</span><span>Colegio · 900 m</span><span>Parada de buses · 150 m</span></div>`}
    </div>
@@ -654,6 +673,10 @@ function render(){
   const h=location.hash.slice(1)||"inicio";
   let m;
   if(!CARGADO){app.innerHTML=ERROR_CARGA?`<div class="cargando">No se pudieron cargar las propiedades. Intenta de nuevo en un rato.<br><small>${esc(ERROR_CARGA)}</small></div>`:`<div class="cargando">Cargando propiedades…</div>`;return}
+  if(h==="resultados"&&!CIUDAD_LISTA.has(state.city)){
+    const c=state.city;app.innerHTML=`<div class="cargando">Cargando propiedades de ${esc(c)}…</div>`;
+    cargarCiudad(c).then(()=>{if(location.hash==="#resultados"&&state.city===c)render()},e=>{if(location.hash==="#resultados"&&state.city===c)app.innerHTML=`<div class="cargando">No se pudieron cargar las propiedades. Intenta de nuevo en un rato.<br><small>${esc(e.message)}</small></div>`});
+    return}
   if(h==="resultados") app.innerHTML=viewResults();
   else if((m=h.match(/^propiedad-(\d+)$/))) app.innerHTML=viewDetail(+m[1]);
   else if(h==="publicar") app.innerHTML=viewPublish();
@@ -665,7 +688,7 @@ function render(){
   if(h==="resultados") pintarMapa(filtered());
   if(h==="resultados") contarVisita("resultados",{ciudad:state.city,busqueda:state.q.trim()});
   else if(!h||h==="inicio") contarVisita("inicio",{});
-  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
+  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarDescripcion(p).then(t=>{if(location.hash!=="#propiedad-"+p.id)return;const el=document.getElementById("desc"),am=document.getElementById("amen");if(el)el.innerHTML=t||"El anuncio no trae descripción.";if(am)am.innerHTML=(p.am||[]).map(x=>`<span>${x}</span>`).join("")});cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
 function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.find(x=>"propiedad-"+x.id===location.hash.slice(1));const v=Math.max(0,Math.min(100,+i.value||0));document.getElementById("ini-out").innerHTML=`Inicial: <b>${fmt(Math.round(p.price*v/100))}</b> · Resto: <b>${fmt(Math.round(p.price*(100-v)/100))}</b>`}
 function bind(){
