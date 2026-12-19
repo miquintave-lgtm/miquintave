@@ -342,11 +342,11 @@ function clasificar(r){
 }
 const PORTAL_NOMBRE={century21:"Century 21 Venezuela",rentahouse:"Rent-A-House",remax:"REMAX Venezuela",mlscaracas:"MLS Caracas"};
 // Desde el 19 dic 2026 la página baja solo la ciudad elegida (antes bajaba los ~18.000 anuncios y tardaba ~20 s).
-// La descripción se pide al abrir la ficha. ciudad_web y portada las llena el recolector (recolector/ciudades.py).
-const COLS="id,portal,url,titulo,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,caracteristicas,primera_vez_visto,grupo_id,ciudad_web,portada";
+// La descripción y las comodidades se piden al abrir la ficha; para las categorías basta el "Estilo" (columna estilo). ciudad_web y portada las llena el recolector (recolector/ciudades.py).
+const COLS="id,portal,url,titulo,operacion,tipo,precio,moneda,habitaciones,banos,estacionamientos,m2_construccion,m2_terreno,estado,ciudad,sector,direccion,lat,lon,estilo,primera_vez_visto,grupo_id,ciudad_web,portada";
 const CIUDAD_CARGA={}, CONTEO={}, GRUPOS=new Set();
 async function cargarConteos(){
-  try{(await api("conteo_ciudades?select=ciudad,n")).forEach(r=>CONTEO[r.ciudad]=r.n)}catch(e){}
+  for(let i=0;i<2;i++){try{(await api("conteo_ciudades?select=ciudad,n")).forEach(r=>CONTEO[r.ciudad]=r.n);return}catch(e){}}
 }
 function cargarCiudad(c){
   if(!CIUDAD_CARGA[c]){
@@ -366,13 +366,13 @@ function agregar(props,c){
     if(r.grupo_id){if(GRUPOS.has(r.grupo_id))continue;GRUPOS.add(r.grupo_id)}
     const city=r.ciudad_web||c;
     const zone=esc(r.sector||cap((r.ciudad||"").toLowerCase())||city);
-    const {cat,type:tipo}=clasificar(r);
+    const {cat,type:tipo}=clasificar({...r,caracteristicas:{Estilo:r.estilo||""}});
     const m2=Math.round(r.m2_construccion||r.m2_terreno||0);
     let h=0;for(const ch of r.id)h=(h*31+ch.charCodeAt(0))%360;
     nuevas.push({pid:r.id,op:r.operacion==="alquiler"?"alquiler":"venta",cat,type:tipo,price:Math.round(r.precio),
       beds:r.habitaciones||0,baths:r.banos||0,m2,park:r.estacionamientos||0,city,zone,
       addr:esc([...new Set([r.direccion,r.sector,cap((r.ciudad||"").toLowerCase())].filter(Boolean))].join(", ")||"Dirección no indicada en el anuncio"),
-      lat:r.lat,lon:r.lon,v:0,agent:0,hue:h,am:amenidades(r.caracteristicas),doc:"Sin verificar",days:0,
+      lat:r.lat,lon:r.lon,v:0,agent:0,hue:h,doc:"Sin verificar",days:0,
       titulo:esc(r.titulo||""),
       since:r.primera_vez_visto||"",img:r.portada?fotoURL(r.portada):"",src:esc(r.url||""),portal:PORTAL_NOMBRE[r.portal]||esc(r.portal)});
   }
@@ -382,7 +382,7 @@ function agregar(props,c){
 }
 async function cargarDescripcion(p){
   if(p.summary!==undefined)return p.summary;
-  try{const r=await api(`propiedades?select=descripcion&id=eq.${encodeURIComponent(p.pid)}`);p.summary=esc(((r[0]||{}).descripcion||"").slice(0,1500))}catch(e){p.summary=""}
+  try{const r=(await api(`propiedades?select=descripcion,caracteristicas&id=eq.${encodeURIComponent(p.pid)}`))[0]||{};p.summary=esc((r.descripcion||"").slice(0,1500));p.am=amenidades(r.caracteristicas)}catch(e){p.summary="";p.am=[]}
   return p.summary;
 }
 async function cargar(){
@@ -601,7 +601,7 @@ function viewDetail(id){
      <ul>${checks.map(c=>`<li class="${c[1]?"":"no"}">${c[0]}</li>`).join("")}</ul>
      <p class="hint" style="margin:10px 0 0">${p.src?"Tomada de un anuncio público. Aún no la hemos revisado.":`Documento: ${p.doc}. Última revisión: hace ${Math.min(p.days,7)} días.`}</p></div>
     <h2 style="font-size:22px;margin-top:28px">Servicios y comodidades</h2>
-    <div class="amen">${p.am.map(x=>`<span>${x}</span>`).join("")}</div>
+    <div class="amen" id="amen">${(p.am||[]).map(x=>`<span>${x}</span>`).join("")}</div>
     <h2 style="font-size:22px;margin-top:28px">Descripción</h2>
     <p class="desc">${p.src?`<span id="desc">${p.summary===undefined?"Cargando descripción…":(p.summary||"El anuncio no trae descripción.")}</span> <span class="hint">Texto del anuncio original en ${p.portal}.</span>`:`${p.type} en ${p.zone}, cerca de comercios, colegios y transporte. ${p.beds?`Tiene ${p.beds} habitaciones y ${p.baths} baños, `:""}${p.m2} m² ${p.park?`y ${p.park} puesto${p.park>1?"s":""} de estacionamiento`:""}. Texto de ejemplo: aquí el dueño o el agente describe la propiedad con sus propias palabras.`}</p>
     ${p.src?"":`<h2 style="font-size:22px;margin-top:28px">Cerca de aquí</h2>
@@ -688,7 +688,7 @@ function render(){
   if(h==="resultados") pintarMapa(filtered());
   if(h==="resultados") contarVisita("resultados",{ciudad:state.city,busqueda:state.q.trim()});
   else if(!h||h==="inicio") contarVisita("inicio",{});
-  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarDescripcion(p).then(t=>{const el=document.getElementById("desc");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=t||"El anuncio no trae descripción."});cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
+  if((m=h.match(/^propiedad-(\d+)$/))){const p=P.find(x=>x.id===+m[1]);if(p){registrarVisita(p);cargarDescripcion(p).then(t=>{if(location.hash!=="#propiedad-"+p.id)return;const el=document.getElementById("desc"),am=document.getElementById("amen");if(el)el.innerHTML=t||"El anuncio no trae descripción.";if(am)am.innerHTML=(p.am||[]).map(x=>`<span>${x}</span>`).join("")});cargarHistorial(p).then(h=>{const el=document.getElementById("mercado");if(el&&location.hash==="#propiedad-"+p.id)el.innerHTML=mercadoHTML(p,h)});cargarFotos(p).then(f=>{const g=document.getElementById("galeria");if(g&&f.length&&location.hash==="#propiedad-"+p.id)g.innerHTML=`<div class="strip">${f.map((u,i)=>`<img src="${u}" alt="Foto ${i+1}" loading="${i<2?"eager":"lazy"}">`).join("")}</div><div class="credito" style="margin-top:6px">Fotos cortesía de ${p.portal}</div>`})}}
 }
 function calc(){const i=document.getElementById("ini");if(!i)return;const p=P.find(x=>"propiedad-"+x.id===location.hash.slice(1));const v=Math.max(0,Math.min(100,+i.value||0));document.getElementById("ini-out").innerHTML=`Inicial: <b>${fmt(Math.round(p.price*v/100))}</b> · Resto: <b>${fmt(Math.round(p.price*(100-v)/100))}</b>`}
 function bind(){

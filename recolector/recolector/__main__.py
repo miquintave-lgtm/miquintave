@@ -17,7 +17,7 @@ from .portales import PORTALES
 
 def resumen(db):
     if db.pg:  # la página baja solo la ciudad elegida: necesita ciudad_web y portada al día
-        print("página (ciudad_web, portada) actualizadas:", ciudades.actualizar(db))
+        print("página (ciudad_web, portada, estilo) actualizadas:", ciudades.actualizar(db))
     print("\n=== Resumen ===")
     for r in db.filas("""SELECT portal, COUNT(*) AS total, SUM(activa) AS activas
                          FROM propiedades GROUP BY portal"""):

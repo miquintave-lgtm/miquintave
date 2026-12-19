@@ -42,8 +42,9 @@ ALTER TABLE visitas ADD COLUMN IF NOT EXISTS busqueda TEXT
 -- El cierre llena ciudad_web (como ciudadDe() de la página) y portada (foto 0), ver recolector/ciudades.py.
 ALTER TABLE propiedades ADD COLUMN IF NOT EXISTS ciudad_web TEXT;
 ALTER TABLE propiedades ADD COLUMN IF NOT EXISTS portada TEXT;
+ALTER TABLE propiedades ADD COLUMN IF NOT EXISTS estilo TEXT;  -- "Estilo" de caracteristicas, para las categorías
 CREATE INDEX IF NOT EXISTS idx_prop_ciudad ON propiedades (ciudad_web, portal, id) WHERE activa = 1;
-GRANT SELECT (ciudad_web, portada) ON propiedades TO anon, authenticated;
+GRANT SELECT (ciudad_web, portada, estilo) ON propiedades TO anon, authenticated;
 -- Cuántos anuncios tiene cada ciudad (para el inicio), sin bajar los anuncios.
 CREATE OR REPLACE VIEW conteo_ciudades WITH (security_invoker = true) AS
   SELECT ciudad_web AS ciudad, COUNT(DISTINCT COALESCE(grupo_id, id)) AS n

@@ -2,8 +2,9 @@
 
 Desde el 19 dic 2026 la página baja solo la ciudad elegida (antes bajaba los ~18.000 anuncios y
 tardaba ~20 s). Para eso el cierre guarda la ciudad en propiedades.ciudad_web y la foto de portada
-en propiedades.portada.
+en propiedades.portada; y el "Estilo" (para las categorías) en propiedades.estilo.
 """
+import json
 import re
 import unicodedata
 
@@ -54,5 +55,16 @@ def actualizar(db):
     n_portada = db.ejecutar("""UPDATE propiedades p SET portada = f.archivo FROM fotos f
                                WHERE f.propiedad_id = p.id AND f.posicion = 0 AND f.archivo IS NOT NULL
                                  AND p.activa = 1 AND p.portada IS DISTINCT FROM f.archivo""").rowcount
+    # Estilo: solo los que aún no lo tienen ('' = sin estilo), para no releer todo cada noche.
+    estilos = []
+    for r in db.filas("SELECT id, caracteristicas FROM propiedades WHERE activa = 1 AND estilo IS NULL"):
+        try:
+            c = json.loads(r["caracteristicas"] or "{}")
+        except ValueError:
+            c = {}
+        estilos.append((r["id"], str(c.get("Estilo") or "")[:60] if isinstance(c, dict) else ""))
+    if estilos:
+        db.ejecutar("""UPDATE propiedades p SET estilo = v.s FROM unnest(?::text[], ?::text[]) AS v(id, s)
+                       WHERE p.id = v.id""", ([e[0] for e in estilos], [e[1] for e in estilos]))
     db.commit()
-    return n_ciudad, n_portada
+    return n_ciudad, n_portada, len(estilos)
