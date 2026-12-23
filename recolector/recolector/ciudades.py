@@ -42,6 +42,8 @@ def actualizar(db):
     """Llena ciudad_web y portada de los anuncios activos (solo Supabase). Devuelve cuántos cambió."""
     if not db.pg:
         return 0, 0
+    db.commit()
+    db.turno(masivo=True)
     pares = db.filas("SELECT DISTINCT COALESCE(estado, '') AS e, COALESCE(ciudad, '') AS c "
                      "FROM propiedades WHERE activa = 1")
     es = [r["e"] for r in pares]

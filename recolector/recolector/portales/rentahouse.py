@@ -1,7 +1,8 @@
 """Rent-A-House Venezuela (rentahouse.com.ve).
 
 Listado: su índice público de anuncios (sitemap), un solo pedido. Hasta el 23 dic 2026 se recorrían las páginas
-{estado}_st.html?page=N, que su robots.txt no permite, cada 1,5 s, y el portal nos cortó. Ahora: 10 s entre páginas.
+{estado}_st.html?page=N, que su robots.txt no permite, cada 1,5 s, y el portal nos cortó. Ahora: 15 s entre páginas,
+todo el día, en su propio workflow (rentahouse.yml).
 Ficha: JSON-LD RealEstateListing (precio, m², habitaciones, fotos) + tabla "Descripción General"
 + lista "Detalles" (planta eléctrica, pozo...) + coordenadas en <div id="map" data-latitude>.
 El portal no muestra contador de vistas.
@@ -9,10 +10,12 @@ El portal no muestra contador de vistas.
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 
 from bs4 import BeautifulSoup
 
 from .. import config
+from ..http import EnPausa
 from .base import Portal, normalizar, numero
 
 log = logging.getLogger("rentahouse")
@@ -36,6 +39,10 @@ class RentAHouse(Portal):
         self.ciudades = set()
 
     def preparar(self, db):
+        desde = (datetime.now(timezone.utc) - timedelta(hours=config.HORAS_PAUSA_TRAS_BLOQUEO)).isoformat()
+        if db.fila("SELECT 1 AS x FROM corridas WHERE portal = ? AND fin >= ? AND SUBSTR(nota, 1, 9) = 'bloqueado'",
+                   (self.nombre, desde)):
+            raise EnPausa(f"en pausa: nos bloqueó hace menos de {config.HORAS_PAUSA_TRAS_BLOQUEO} h")
         self.leidas, self.ciudades = {}, {c for cs in config.zonas("rentahouse").values() for c in cs}
         for r in db.filas("SELECT id_portal, url, ficha_leida FROM propiedades WHERE portal = ?", (self.nombre,)):
             self.leidas[r["id_portal"]] = r["ficha_leida"] or ""
