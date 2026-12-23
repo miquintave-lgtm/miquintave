@@ -1,6 +1,7 @@
 """Rent-A-House Venezuela (rentahouse.com.ve).
 
-Listado: https://rentahouse.com.ve/propiedades_ubicadas_en_{estado}_st.html?page=N (12 por página, HTML).
+Listado: su índice público de anuncios (sitemap), un solo pedido. Hasta el 23 dic 2026 se recorrían las páginas
+{estado}_st.html?page=N, que su robots.txt no permite, cada 1,5 s, y el portal nos cortó. Ahora: 10 s entre páginas.
 Ficha: JSON-LD RealEstateListing (precio, m², habitaciones, fotos) + tabla "Descripción General"
 + lista "Detalles" (planta eléctrica, pozo...) + coordenadas en <div id="map" data-latitude>.
 El portal no muestra contador de vistas.
@@ -17,6 +18,8 @@ from .base import Portal, normalizar, numero
 log = logging.getLogger("rentahouse")
 
 BASE = "https://rentahouse.com.ve"
+INDICE = f"{BASE}/sitemap-rentahouse.com.ve-property-details.xml"
+RE_LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 RE_ID = re.compile(r"_rah-(\d+-\d+)\.html")
 RE_CIUDAD = re.compile(r"_en_(?:venta|alquiler)_en_(.+?)_en_.+_rah-")
 
@@ -24,43 +27,53 @@ RE_CIUDAD = re.compile(r"_en_(?:venta|alquiler)_en_(.+?)_en_.+_rah-")
 class RentAHouse(Portal):
     nombre = "rentahouse"
 
+    cliente = {"pausa": config.PAUSA_RENTAHOUSE, "agente": config.AGENTE_PROPIO, "parar_si_bloquea": True}
+    listado_de_una_vez = True
+    min_cobertura = 0.9  # el índice debe traer casi todo; si viene a medias no se marcan bajas
+
+    def __init__(self):
+        self.leidas = {}  # id_portal -> última lectura de la ficha
+        self.ciudades = set()
+
+    def preparar(self, db):
+        self.leidas, self.ciudades = {}, {c for cs in config.zonas("rentahouse").values() for c in cs}
+        for r in db.filas("SELECT id_portal, url, ficha_leida FROM propiedades WHERE portal = ?", (self.nombre,)):
+            self.leidas[r["id_portal"]] = r["ficha_leida"] or ""
+            m = RE_CIUDAD.search(r["url"] or "")
+            if m:
+                self.ciudades.add(m.group(1))
+
     def listar(self, http):
-        for estado, ciudades in config.zonas("rentahouse").items():
-            vistos = set()
-            for pagina in range(1, 1000):  # Caracas pasa de 430 páginas (antes el tope de 299 dejaba fuera ~1.500)
-                url = (f"{BASE}/propiedades_ubicadas_en_{estado}_st.html"
-                       f"?orderBy=entryTimestamp%20desc&page={pagina}")
-                r = http.get(url)
-                sopa = BeautifulSoup(r.text, "html.parser")
-                tarjetas = sopa.select(".property-list")
-                nuevos = 0
-                for t in tarjetas:
-                    a = t.select_one("a[href*='_rah-']")
-                    if not a:
-                        continue
-                    href = a["href"]
-                    m = RE_ID.search(href)
-                    if not m or m.group(1) in vistos:
-                        continue
-                    vistos.add(m.group(1))
-                    nuevos += 1
-                    mc = RE_CIUDAD.search(href)
-                    ciudad = mc.group(1) if mc else ""
-                    precio_txt = t.select_one(".price strong")
-                    precio_txt = precio_txt.get_text(" ", strip=True) if precio_txt else ""
-                    yield {
-                        "id_portal": m.group(1),
-                        "url": href if href.startswith("http") else BASE + href,
-                        "precio": numero(precio_txt),
-                        "moneda": "USD" if "USD" in precio_txt else None,
-                        "zona_ok": not ciudades or any(c in ciudad for c in ciudades),
-                        "vistas": None,
-                        "dias_publicada": None,
-                        "parcial": {"ciudad": ciudad, "estado": estado},
-                    }
-                log.info("rentahouse %s página %d: %d tarjetas", estado, pagina, nuevos)
-                if not tarjetas or nuevos == 0:
-                    break
+        r = http.get(INDICE)
+        if r.status_code != 200:
+            raise RuntimeError(f"Índice de Rent-A-House: HTTP {r.status_code}")
+        anuncios = {}
+        for url in RE_LOC.findall(r.text):
+            m = RE_ID.search(url)
+            if m and url.startswith(BASE + "/") and "?" not in url:
+                anuncios.setdefault(m.group(1), url)
+        log.info("rentahouse índice: %d anuncios", len(anuncios))
+        # Primero los nuevos y luego los que llevan más tiempo sin leerse.
+        otras = {}
+        for idp, url in sorted(anuncios.items(), key=lambda x: self.leidas.get(x[0], "")):
+            mc = RE_CIUDAD.search(url)
+            ciudad = mc.group(1) if mc else ""
+            # El índice no dice el estado: se aceptan los anuncios ya guardados y las ciudades conocidas.
+            en_zona = idp in self.leidas or any(c in ciudad for c in self.ciudades)
+            if not en_zona:
+                otras[ciudad] = otras.get(ciudad, 0) + 1
+            yield {
+                "id_portal": idp,
+                "url": url,
+                "precio": None,  # el índice no trae precio: se actualiza al leer la ficha
+                "moneda": None,
+                "zona_ok": en_zona,
+                "vistas": None,
+                "dias_publicada": None,
+                "parcial": {"ciudad": ciudad},
+            }
+        if otras:
+            log.info("rentahouse ciudades fuera de zona, sin leer: %s", otras)
 
     def ficha(self, http, resumen):
         r = http.get(resumen["url"])

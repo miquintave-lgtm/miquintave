@@ -27,6 +27,10 @@ USER_AGENT = os.getenv(
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/130.0 Safari/537.36",
 )
+# Rent-A-House cortó la conexión el 21, 22 y 23 dic 2026. Desde entonces se lee como pide su robots.txt:
+# 10 s entre páginas, sin direcciones con "?", y diciendo quiénes somos. Si aun así bloquea, se para.
+PAUSA_RENTAHOUSE = max(10.0, float(os.getenv("PAUSA_RENTAHOUSE", "10")))
+AGENTE_PROPIO = "MiQuintaVeBot/1.0 (+https://miquintave.com)"
 
 # Zonas a recolectar. Estado -> ciudades/municipios que nos interesan (texto normalizado con guiones).
 # Barquisimeto incluye Cabudare; Acarigua incluye Araure; Valencia incluye Naguanagua y San Diego;

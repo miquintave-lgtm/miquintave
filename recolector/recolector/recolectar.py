@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import config, fotos
 from .db import DB
-from .http import Cliente
+from .http import Bloqueado, Cliente
 
 log = logging.getLogger("recolectar")
 
@@ -137,8 +137,8 @@ def limpiar_fotos(db, almacen, portal):
 
 def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     db = db or DB()
-    http = Cliente()
-    http_fotos = Cliente(pausa=0.3)  # las fotos vienen de un CDN, se puede ir más rápido
+    http = Cliente(**portal.cliente)
+    http_fotos = Cliente(pausa=0.3, agente=portal.cliente.get("agente"))  # las fotos vienen de un CDN, se puede ir más rápido
     almacen = None if sin_fotos else fotos.Almacen()
     inicio = ahora()
     hoy = inicio[:10]
@@ -149,9 +149,12 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     limite = min(config.LIMITE_MINUTOS.get(portal.nombre, 300) * 60, segundos_hasta(config.HORA_FIN_UTC))
     nota_tiempo = None
 
+    sin_leer = 0
     try:
+        portal.preparar(db)
         for res in portal.listar(http):
-            if time.monotonic() - t0 > limite:
+            sin_tiempo = time.monotonic() - t0 > limite
+            if sin_tiempo and not portal.listado_de_una_vez:
                 completa = False
                 nota_tiempo = f"cortada por tiempo ({limite // 60} min o la hora tope {config.HORA_FIN_UTC} UTC); sigue mañana"
                 log.warning("%s: %s", portal.nombre, nota_tiempo)
@@ -177,9 +180,15 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
             necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= config.REFRESCAR_FICHA_DIAS
                               or bool(releer and (previa["ficha_leida"] or "") < releer))
             dias_pub = res.get("dias_publicada")
-            if necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
+            if necesita_ficha and sin_tiempo:
+                sin_leer += 1
+                if not previa:
+                    continue  # nueva: se lee mañana
+            elif necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
                 try:
                     f = portal.ficha(http, res)
+                except Bloqueado:
+                    raise  # el portal nos cortó: se para aquí, sin insistir con más fichas
                 except Exception as e:
                     log.exception("Ficha %s", res["url"])
                     stats["errores"] += 1
@@ -194,6 +203,11 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                         continue
                     stats["fichas"] += 1
                     dias_pub = f.get("dias_publicada", dias_pub)
+                    # Si el listado no trae precio, el cambio se nota al leer la ficha.
+                    if (previa and not res.get("precio") and f.get("precio") and previa["precio"]
+                            and abs(f["precio"] - previa["precio"]) > 0.5):
+                        db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'cambio_precio', ?)",
+                                    (pid, inicio, db.js({"antes": previa["precio"], "ahora": f["precio"]})))
                     if not previa:
                         stats["nuevas"] += 1
                         db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'nueva', NULL)", (pid, inicio))
@@ -248,13 +262,16 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     nota = nota_tiempo
     if max_fichas is not None:
         nota = "prueba con límite de fichas: no se calculan bajas"
-    elif completa and previas and len(vistos) >= config.MIN_COBERTURA_PARA_BAJAS * previas:
+    elif completa and previas and len(vistos) >= portal.min_cobertura * previas:
         for pid in faltan:
             db.ejecutar("UPDATE propiedades SET activa = 0, fecha_baja = ? WHERE id = ?", (inicio, pid))
             db.ejecutar("INSERT INTO eventos VALUES (?, ?, 'eliminada', NULL)", (pid, inicio))
         stats["bajas"] = len(faltan)
     elif faltan and not nota:
         nota = f"no se marcaron {len(faltan)} bajas: corrida incompleta o con muy pocas propiedades"
+
+    if sin_leer:
+        nota = "; ".join(x for x in (nota, f"{sin_leer} fichas quedaron para mañana") if x)
 
     if almacen is not None and max_fichas is None:
         try:
@@ -276,7 +293,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     falla = None
     if not completa:
         falla = nota_tiempo or "el portal dejó de responder o hubo un error a mitad del listado"
-    elif max_fichas is None and len(vistos) < config.MIN_COBERTURA_PARA_BAJAS * previas:
+    elif max_fichas is None and len(vistos) < portal.min_cobertura * previas:
         falla = "el listado terminó con muy pocos anuncios"
     if falla:
         falla = f"{portal.nombre} incompleto: {falla} (vistos {len(vistos)}, activos antes {previas})"

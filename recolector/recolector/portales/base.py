@@ -1,6 +1,8 @@
 import re
 import unicodedata
 
+from .. import config
+
 
 def normalizar(t):
     t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
@@ -36,6 +38,13 @@ class Portal:
     """
 
     nombre = "base"
+    # Los tres siguientes los cambia un portal que se lee despacio desde su índice público (Rent-A-House).
+    cliente = {}  # opciones de http.Cliente
+    listado_de_una_vez = False  # listar() entrega todo al inicio: al acabarse el tiempo solo se dejan de leer fichas
+    min_cobertura = config.MIN_COBERTURA_PARA_BAJAS
+
+    def preparar(self, db):
+        """Se llama antes de listar(), por si el portal necesita saber qué hay guardado."""
 
     def listar(self, http):
         raise NotImplementedError
