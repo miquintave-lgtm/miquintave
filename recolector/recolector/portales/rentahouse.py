@@ -27,7 +27,7 @@ RE_CIUDAD = re.compile(r"_en_(?:venta|alquiler)_en_(.+?)_en_.+_rah-")
 class RentAHouse(Portal):
     nombre = "rentahouse"
 
-    cliente = {"pausa": config.PAUSA_RENTAHOUSE, "agente": config.AGENTE_PROPIO, "parar_si_bloquea": True}
+    cliente = {"pausa": config.PAUSA_RENTAHOUSE, "agente": config.AGENTE_ROBOT, "parar_si_bloquea": True}
     listado_de_una_vez = True
     min_cobertura = 0.9  # el índice debe traer casi todo; si viene a medias no se marcan bajas
 
