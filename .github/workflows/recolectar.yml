@@ -20,6 +20,10 @@ on:
         description: "Máximo de fichas por portal (vacío = corrida completa)"
         required: false
         default: ""
+      portal:
+        description: "Solo este portal: rentahouse, century21, remax o mlscaracas (vacío = todos)"
+        required: false
+        default: ""
 concurrency:
   group: recolectar
   cancel-in-progress: false
@@ -51,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        portal: [rentahouse, century21, remax, mlscaracas]
+        portal: ${{ fromJSON(github.event.inputs.portal && format('["{0}"]', github.event.inputs.portal) || '["rentahouse", "century21", "remax", "mlscaracas"]') }}
     defaults:
       run:
         working-directory: recolector
