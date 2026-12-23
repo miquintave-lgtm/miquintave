@@ -8,7 +8,7 @@ y registra qué propiedades aparecen, desaparecen o cambian de precio.
 
 | Portal | Cómo se lee | Propiedades en la zona (28 nov 2026) | Contador de vistas |
 |---|---|---|---|
-| Rent-A-House (rentahouse.com.ve) | Índice público (sitemap) + JSON-LD de cada ficha, 10 s entre páginas como pide su robots.txt | Lara 1.416 y Portuguesa 244 en total (se filtran ciudades) | No lo muestra |
+| Rent-A-House (rentahouse.com.ve) | Índice público (sitemap) + JSON-LD de cada ficha, 15 s entre páginas (su robots.txt pide 10), todo el día en `rentahouse.yml` | Lara 1.416 y Portuguesa 244 en total (se filtran ciudades) | No lo muestra |
 | CENTURY 21 Venezuela (century21.com.ve) | JSON incrustado en la página | Lara 43, Portuguesa 0 | No lo muestra (sí "días publicada") |
 | MercadoLibre / TuInmueble | Bloqueado: pide verificación de cuenta y su API exige permiso | — | — |
 | ConLaLlave | Ya no existe (redirige a Bumerán) | — | — |

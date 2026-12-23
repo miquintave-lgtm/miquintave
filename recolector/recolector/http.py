@@ -12,6 +12,10 @@ class Bloqueado(RuntimeError):
     """El portal rechaza o corta la conexión: hay que dejar de pedirle páginas, no insistir."""
 
 
+class EnPausa(RuntimeError):
+    """El portal nos bloqueó hace poco: esta corrida no le pide nada."""
+
+
 class Cliente:
     """requests con pausas entre pedidos y reintentos.
     Con parar_si_bloquea, un 403/429 o una conexión que no se logra lanza Bloqueado."""

@@ -28,9 +28,9 @@ USER_AGENT = os.getenv(
     "(KHTML, like Gecko) Chrome/130.0 Safari/537.36",
 )
 # Rent-A-House cortó la conexión el 21, 22 y 23 dic 2026. Desde entonces se lee como pide su robots.txt:
-# 10 s entre páginas y sin direcciones con "?". Nombre "website1", sin nombrar a Mi QuintaVe (decisión de
+# mínimo 10 s entre páginas (usamos 15, Alberto) y sin direcciones con "?". Nombre "website1", sin nombrar a Mi QuintaVe (decisión de
 # Alberto, 23 dic, mientras consigue el permiso) y sin hacernos pasar por un navegador. Si bloquea, se para.
-PAUSA_RENTAHOUSE = max(10.0, float(os.getenv("PAUSA_RENTAHOUSE", "10")))
+PAUSA_RENTAHOUSE = max(10.0, float(os.getenv("PAUSA_RENTAHOUSE", "15")))
 AGENTE_LECTOR = "website1"
 
 # Zonas a recolectar. Estado -> ciudades/municipios que nos interesan (texto normalizado con guiones).
@@ -108,6 +108,10 @@ DIAS_GRACIA_FOTOS = int(os.getenv("DIAS_GRACIA_FOTOS", "15"))
 
 # Cada cuántos días volver a leer la ficha completa aunque no haya cambiado el precio.
 REFRESCAR_FICHA_DIAS = 7
+# Rent-A-House lee todo el día a 15 s por página (~5.000 al día): alcanza para repasar todo cada 2 días.
+REFRESCAR_FICHA_DIAS_PORTAL = {"rentahouse": 2}
+# Si Rent-A-House nos bloquea, no se le vuelve a pedir nada en estas horas.
+HORAS_PAUSA_TRAS_BLOQUEO = 24
 # Máximo de fotos que se guardan por anuncio (las primeras, portada incluida). Decisión de Alberto, 5 dic 2026.
 FOTOS_MAX = int(os.getenv("FOTOS_MAX", "10"))
 # Fichas leídas antes de esta fecha se vuelven a leer (p. ej. para cambiar las fotos de versión).

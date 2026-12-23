@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from . import config, fotos
 from .db import DB
-from .http import Bloqueado, Cliente
+from .http import Bloqueado, Cliente, EnPausa
 
 log = logging.getLogger("recolectar")
 
@@ -135,6 +135,19 @@ def limpiar_fotos(db, almacen, portal):
     return len(viejas)
 
 
+def marcar_vistas(db, pids, momento, hoy):
+    """Anota en bloque que estos anuncios siguen en el portal (cuando no hizo falta leer su ficha)."""
+    for i in range(0, len(pids), 500):
+        lote = pids[i:i + 500]
+        ids = ", ".join("?" for _ in lote)
+        db.turno(masivo=True)
+        db.ejecutar(f"UPDATE propiedades SET ultima_vez_visto = ? WHERE id IN ({ids})", (momento, *lote))
+        db.ejecutar(f"""INSERT INTO historial_diario (propiedad_id, fecha, precio, moneda)
+                        SELECT id, CAST(? AS TEXT), precio, moneda FROM propiedades WHERE id IN ({ids})
+                        ON CONFLICT (propiedad_id, fecha) DO UPDATE SET precio = excluded.precio""", (hoy, *lote))
+        db.commit()
+
+
 def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     db = db or DB()
     http = Cliente(**portal.cliente)
@@ -150,8 +163,15 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     nota_tiempo = None
 
     sin_leer = 0
+    solo_marcar = []
     try:
         portal.preparar(db)
+        db.commit()
+    except EnPausa as e:
+        db.conn.rollback()
+        log.warning("%s: %s", portal.nombre, e)
+        return {**stats, "falla": f"{portal.nombre} {e}"}
+    try:
         for res in portal.listar(http):
             sin_tiempo = time.monotonic() - t0 > limite
             if sin_tiempo and not portal.listado_de_una_vez:
@@ -166,6 +186,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                 continue
             vistos.add(pid)
             stats["vistas"] += 1
+            db.turno()
             previa = db.fila("SELECT precio, activa, ficha_leida FROM propiedades WHERE id = ?", (pid,))
 
             if previa and not previa["activa"]:
@@ -176,15 +197,22 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                             (pid, inicio, db.js({"antes": previa["precio"], "ahora": res["precio"]})))
                 db.ejecutar("UPDATE propiedades SET precio = ? WHERE id = ?", (res["precio"], pid))
 
+            refrescar = config.REFRESCAR_FICHA_DIAS_PORTAL.get(portal.nombre, config.REFRESCAR_FICHA_DIAS)
             releer = config.RELEER_FICHAS_ANTES_DE.get(portal.nombre)
-            necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= config.REFRESCAR_FICHA_DIAS
+            necesita_ficha = (not previa or dias_desde(previa["ficha_leida"]) >= refrescar
                               or bool(releer and (previa["ficha_leida"] or "") < releer))
             dias_pub = res.get("dias_publicada")
+            if portal.listado_de_una_vez and previa and previa["activa"] and (sin_tiempo or not necesita_ficha):
+                sin_leer += 1 if necesita_ficha else 0
+                solo_marcar.append(pid)
+                db.commit()
+                continue
             if necesita_ficha and sin_tiempo:
                 sin_leer += 1
                 if not previa:
                     continue  # nueva: se lee mañana
             elif necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
+                db.commit()  # sin transacción abierta mientras se espera al portal
                 try:
                     f = portal.ficha(http, res)
                 except Bloqueado:
@@ -193,6 +221,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                     log.exception("Ficha %s", res["url"])
                     stats["errores"] += 1
                     f = None
+                db.turno()
                 if f:
                     try:
                         guardar_ficha(db, pid, portal.nombre, res["id_portal"], f, inicio)
@@ -229,6 +258,13 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                     (pid, hoy, fila["precio"], fila["moneda"], res.get("vistas"), dias_pub),
                 )
             db.commit()
+        marcar_vistas(db, solo_marcar, inicio, hoy)
+    except Bloqueado as e:
+        log.error("%s bloqueado: %s", portal.nombre, e)
+        completa = False
+        nota_tiempo = f"bloqueado por el portal ({e})"[:300]
+        stats["errores"] += 1
+        db.conn.rollback()
     except Exception:
         log.exception("La corrida de %s se cortó", portal.nombre)
         completa = False
@@ -249,6 +285,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
             if max_fichas is not None or time.monotonic() - t0 > limite:
                 break
             try:
+                db.turno()
                 stats["fotos"] += descargar_fotos(db, http_fotos, almacen, pid, urls)
                 db.commit()
             except Exception:
@@ -256,6 +293,8 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                 db.conn.rollback()
 
     # Bajas: solo si el listado se recorrió entero y vimos una cantidad razonable.
+    db.commit()
+    db.turno(masivo=True)
     activas = db.filas("SELECT id FROM propiedades WHERE portal = ? AND activa = 1", (portal.nombre,))
     previas = len(activas)
     faltan = [a["id"] for a in activas if a["id"] not in vistos]
@@ -273,6 +312,8 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     if sin_leer:
         nota = "; ".join(x for x in (nota, f"{sin_leer} fichas quedaron para mañana") if x)
 
+    db.commit()
+    db.turno(masivo=True)
     if almacen is not None and max_fichas is None:
         try:
             n = limpiar_fotos(db, almacen, portal.nombre)

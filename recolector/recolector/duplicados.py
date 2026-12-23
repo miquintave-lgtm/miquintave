@@ -32,7 +32,7 @@ def parecidas(a, b):
 
 def agrupar(db=None):
     db = db or DB()
-    props = db.filas("""SELECT id, operacion, precio, habitaciones, lat, lon, primera_vez_visto
+    props = db.filas("""SELECT id, operacion, precio, habitaciones, lat, lon, primera_vez_visto, grupo_id
                         FROM propiedades WHERE activa = 1""")
     padre = {p["id"]: p["id"] for p in props}
 
@@ -76,11 +76,14 @@ def agrupar(db=None):
     for p in props:
         grupos[raiz(p["id"])].append(p)
     n_dup = 0
+    db.commit()
+    db.turno(masivo=True)
     for miembros in grupos.values():
         gid = min(miembros, key=lambda p: (p["primera_vez_visto"], p["id"]))["id"]
         if len(miembros) > 1:
             n_dup += 1
         for m in miembros:
-            db.ejecutar("UPDATE propiedades SET grupo_id = ? WHERE id = ?", (gid, m["id"]))
+            if m["grupo_id"] != gid:  # solo lo que cambia: antes reescribía los ~18.000 cada noche
+                db.ejecutar("UPDATE propiedades SET grupo_id = ? WHERE id = ?", (gid, m["id"]))
     db.commit()
     return {"propiedades": len(props), "grupos": len(grupos), "grupos_con_duplicados": n_dup}
