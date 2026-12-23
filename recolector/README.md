@@ -30,6 +30,8 @@ Para añadir otro portal: crear `recolector/portales/<nombre>.py` con `listar()`
   misma ubicación + precio + habitaciones).
 
 Protección: si un día el portal falla y vemos menos del 70 % de lo habitual, no se marcan bajas.
+Si un portal queda incompleto (se corta, llega a la hora tope o trae menos de ese 70 %), su trabajo sale como falla en
+GitHub Actions con el motivo; lo ya leído queda guardado y el cierre corre igual.
 
 ## Cómo correrlo
 

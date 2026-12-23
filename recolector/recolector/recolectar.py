@@ -270,4 +270,14 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                  stats["fichas"], stats["fotos"], stats["errores"], int(completa), nota))
     db.commit()
     log.info("%s listo: %s %s", portal.nombre, stats, nota or "")
-    return stats
+
+    # Motivo por el que la corrida debe salir como falla en GitHub Actions (None = salió bien).
+    # Del 21 al 23 dic 2026 Rent-A-House se cortó en Lara y GitHub la marcó como exitosa.
+    falla = None
+    if not completa:
+        falla = nota_tiempo or "el portal dejó de responder o hubo un error a mitad del listado"
+    elif max_fichas is None and len(vistos) < config.MIN_COBERTURA_PARA_BAJAS * previas:
+        falla = "el listado terminó con muy pocos anuncios"
+    if falla:
+        falla = f"{portal.nombre} incompleto: {falla} (vistos {len(vistos)}, activos antes {previas})"
+    return {**stats, "falla": falla}
