@@ -9,6 +9,7 @@ cada portal en paralelo y al final un trabajo de cierre hace lo demás.
 """
 import argparse
 import logging
+import sys
 
 from . import ciudades, duplicados, recolectar
 from .db import DB
@@ -75,6 +76,16 @@ def resumen(db):
         print(f"  hoy {e['tipo']}: {e['n']}")
 
 
+def terminar(corridas):
+    """Sale con error si algún portal quedó incompleto, para que GitHub Actions lo marque como falla.
+    Lo ya leído queda guardado y el trabajo de cierre corre igual."""
+    fallas = [c["falla"] for c in corridas if c["falla"]]
+    for f in fallas:
+        print(f"::error title=Corrida incompleta::{f}")
+    if fallas:
+        sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--portal", choices=list(PORTALES))
@@ -105,7 +116,7 @@ def main():
         resumen(db)
         return
     if solo_portal:  # un solo portal: el cierre va aparte
-        recolectar.correr(PORTALES[a.portal], db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)
+        terminar([recolectar.correr(PORTALES[a.portal], db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)])
         return
     if not a.resumen and not a.sin_fotos:
         from . import fotos as _fotos
@@ -113,13 +124,15 @@ def main():
         print(f"fotos recortadas (más de {recolectar.config.FOTOS_MAX} por anuncio): {n}, liberados {mb:.1f} MB")
     if a.recortar_fotos:
         a.resumen = True
+    corridas = []
     if not a.resumen:
         for nombre, portal in PORTALES.items():
             if a.portal and nombre != a.portal:
                 continue
-            recolectar.correr(portal, db, max_fichas=a.prueba, sin_fotos=a.sin_fotos)
+            corridas.append(recolectar.correr(portal, db, max_fichas=a.prueba, sin_fotos=a.sin_fotos))
         print("duplicados:", duplicados.agrupar(db))
     resumen(db)
+    terminar(corridas)
 
 
 if __name__ == "__main__":
