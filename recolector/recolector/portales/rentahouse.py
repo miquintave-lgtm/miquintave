@@ -2,7 +2,7 @@
 
 Listado: su índice público de anuncios (sitemap), un solo pedido. Hasta el 23 dic 2026 se recorrían las páginas
 {estado}_st.html?page=N, que su robots.txt no permite, cada 1,5 s, y el portal nos cortó. Ahora: 15 s entre páginas,
-todo el día, en su propio workflow (rentahouse.yml).
+máximo 700 al día, en su propio workflow (rentahouse.yml).
 Ficha: JSON-LD RealEstateListing (precio, m², habitaciones, fotos) + tabla "Descripción General"
 + lista "Detalles" (planta eléctrica, pozo...) + coordenadas en <div id="map" data-latitude>.
 El portal no muestra contador de vistas.

@@ -1,10 +1,10 @@
-# Rent-A-House, todo el día y despacio (decisión de Alberto, 23 dic 2026): 15 s entre páginas; su robots.txt pide 10.
-# GitHub corta cada trabajo a las 6 h, por eso son 4 turnos al día de 5 h 30 min de lectura.
-# Los anuncios nuevos salen en la página tras el cierre de la corrida nocturna (recolectar.yml).
-name: Rent-A-House (todo el día)
+# Rent-A-House, un turno al día y despacio: 15 s entre páginas (su robots.txt pide 10) y máximo 700 fichas (~3 h),
+# porque el portal nos cortó tras 800 el 23 y el 24 dic 2026. No agregar más turnos: pasaría ese límite.
+# Empieza antes que la nocturna (recolectar.yml), cuyo cierre publica los anuncios nuevos en la página.
+name: Rent-A-House (lento)
 on:
   schedule:
-    - cron: "10 1,7,13,19 * * *"
+    - cron: "10 0 * * *"
   workflow_dispatch:
 concurrency:
   group: rentahouse

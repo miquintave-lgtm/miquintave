@@ -163,6 +163,8 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
     nota_tiempo = None
 
     sin_leer = 0
+    pedidas = 0  # fichas pedidas al portal, se hayan podido leer o no
+    tope = config.FICHAS_MAX_CORRIDA.get(portal.nombre)
     solo_marcar = []
     try:
         portal.preparar(db)
@@ -173,7 +175,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
         return {**stats, "falla": f"{portal.nombre} {e}"}
     try:
         for res in portal.listar(http):
-            sin_tiempo = time.monotonic() - t0 > limite
+            sin_tiempo = time.monotonic() - t0 > limite or (tope is not None and pedidas >= tope)
             if sin_tiempo and not portal.listado_de_una_vez:
                 completa = False
                 nota_tiempo = f"cortada por tiempo ({limite // 60} min o la hora tope {config.HORA_FIN_UTC} UTC); sigue mañana"
@@ -212,6 +214,7 @@ def correr(portal, db=None, max_fichas=None, sin_fotos=False):
                 if not previa:
                     continue  # nueva: se lee mañana
             elif necesita_ficha and (max_fichas is None or stats["fichas"] < max_fichas):
+                pedidas += 1
                 db.commit()  # sin transacción abierta mientras se espera al portal
                 try:
                     f = portal.ficha(http, res)
