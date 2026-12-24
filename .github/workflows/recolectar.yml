@@ -13,6 +13,10 @@ on:
         description: "Solo mostrar el resumen (no recolecta)"
         required: false
         default: ""
+      simular_duplicados:
+        description: "Solo mostrar cómo quedarían los duplicados (no recolecta ni cambia nada)"
+        required: false
+        default: ""
       recortar_fotos:
         description: "Solo recortar a 10 fotos por anuncio (no recolecta)"
         required: false
@@ -32,7 +36,7 @@ jobs:
   # Cada portal en su propio trabajo, al mismo tiempo (desde 5 dic 2026). Cada uno tiene hasta 6 h.
   # Primero crea tablas, índices y permisos (una sola vez), para que los portales no choquen.
   preparar:
-    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.recortar_fotos }}
+    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.simular_duplicados && !github.event.inputs.recortar_fotos }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -50,7 +54,7 @@ jobs:
 
   portales:
     needs: preparar
-    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.recortar_fotos }}
+    if: ${{ !github.event.inputs.solo_resumen && !github.event.inputs.simular_duplicados && !github.event.inputs.recortar_fotos }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -109,5 +113,6 @@ jobs:
           ARGS="--cierre"
           if [ -n "${{ github.event.inputs.solo_resumen }}" ]; then ARGS="--resumen"; fi
           if [ -n "${{ github.event.inputs.recortar_fotos }}" ]; then ARGS="--recortar-fotos"; fi
+          if [ -n "${{ github.event.inputs.simular_duplicados }}" ]; then ARGS="--simular-duplicados"; fi
           if [ -z "$R2_ACCOUNT_ID" ]; then ARGS="$ARGS --sin-fotos"; fi
           python -m recolector $ARGS
