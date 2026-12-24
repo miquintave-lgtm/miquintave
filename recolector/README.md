@@ -27,7 +27,8 @@ Para añadir otro portal: crear `recolector/portales/<nombre>.py` con `listar()`
 - `eventos`: `nueva`, `eliminada`, `reaparecio`, `cambio_precio`.
 - `corridas`: resumen de cada ejecución.
 - `grupo_id`: la misma casa publicada en varios portales comparte grupo (por fotos iguales o
-  misma ubicación + precio + habitaciones).
+  misma ubicación, siempre que operación, zona, precio, metros, habitaciones y baños no se contradigan entre
+  ningún par del grupo). La página muestra un solo anuncio por grupo.
 
 Protección: si un día el portal falla y vemos menos del 70 % de lo habitual, no se marcan bajas.
 Si un portal queda incompleto (se corta, llega a la hora tope o trae menos de ese 70 %), su trabajo sale como falla en
@@ -42,6 +43,7 @@ python -m recolector                # corrida completa (la primera tarda horas p
 python -m recolector --resumen
 python -m recolector --portal century21   # solo un portal (sin duplicados ni resumen)
 python -m recolector --cierre             # recorta fotos, agrupa duplicados y muestra el resumen
+python -m recolector --simular-duplicados # cuántos anuncios se verían al reagrupar; no cambia nada
 ```
 
 Sin configurar nada guarda todo en `datos/quintave.db` (SQLite) y `datos/fotos/`.

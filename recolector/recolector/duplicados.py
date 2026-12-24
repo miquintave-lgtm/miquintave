@@ -4,7 +4,7 @@ Dos anuncios pueden ser la misma propiedad solo si sus datos no se contradicen: 
 del país y precio, metros, habitaciones y baños parecidos (ver compatibles()). Además hace falta una prueba:
   a) comparten al menos 2 fotos casi idénticas (huella dHash a distancia <= 6), o
   b) están a menos de 60 m con casi el mismo precio, los mismos metros, habitaciones y baños, y el punto del
-     mapa es de verdad el de la propiedad (ver puntos_genericos()).
+     mapa es de verdad el de la propiedad (ver puntos_genericos()); si no, sector, precio y metros exactos.
 Cada grupo recibe un grupo_id (el id más antiguo del grupo). La página muestra un solo anuncio por grupo.
 
 Hasta el 24 dic 2026 se unía en cadena (A con B, B con C...) sin comparar A con C. Con el punto por defecto
@@ -48,10 +48,13 @@ def mismos_metros(a, b, tolerancia):
 
 
 def compatibles(a, b):
-    """False si los datos dicen que son propiedades distintas (o venta y alquiler de la misma)."""
+    """False si los datos dicen que son propiedades distintas (o venta y alquiler de la misma).
+    Entre portales distintos se permite más diferencia, porque cada uno redondea y cuenta a su manera. Dentro
+    del mismo portal casi todo lo parecido con fotos iguales son unidades distintas de un mismo edificio."""
+    precio, m2, cuartos = (0.05, 0.03, 0) if a["portal"] == b["portal"] else (0.15, 0.10, 1)
     return (a["operacion"] == b["operacion"] and a["zona"] == b["zona"]
-            and cerca(a["precio"], b["precio"], 0.15) and mismos_metros(a, b, 0.10)
-            and all(not a[k] or not b[k] or abs(a[k] - b[k]) <= 1 for k in ("habitaciones", "banos")))
+            and cerca(a["precio"], b["precio"], precio) and mismos_metros(a, b, m2)
+            and all(not a[k] or not b[k] or abs(a[k] - b[k]) <= cuartos for k in ("habitaciones", "banos")))
 
 
 def parecidas(a, b):
@@ -63,6 +66,12 @@ def parecidas(a, b):
     if any(a[k] and b[k] and a[k] != b[k] for k in ("habitaciones", "banos")):
         return False
     return compatibles(a, b) and metros(a, b) < 60
+
+
+def identicas(a, b):
+    """Mismo sector, precio y metros exactos: vale aunque el punto del mapa sea genérico."""
+    return (sin_tilde(a["sector"]) == sin_tilde(b["sector"])
+            and all(a[k] == b[k] for k in ("precio", "m2_construccion", "m2_terreno")))
 
 
 def puntos_genericos(con_geo):
@@ -97,12 +106,11 @@ def pares_por_fotos(huellas):
 def pares_por_ubicacion(props):
     con_geo = sorted([p for p in props if p["lat"] is not None and p["lon"] is not None], key=lambda p: p["lat"])
     malos = puntos_genericos(con_geo)
-    con_geo = [p for p in con_geo if p["id"] not in malos]
     for i, a in enumerate(con_geo):
         for b in con_geo[i + 1:]:
             if b["lat"] - a["lat"] > 0.001:  # ~110 m
                 break
-            if parecidas(a, b):
+            if parecidas(a, b) and (identicas(a, b) or not (a["id"] in malos or b["id"] in malos)):
                 yield a["id"], b["id"]
 
 
@@ -169,19 +177,3 @@ def simular(db):
     for g in sorted(grupos, key=len, reverse=True)[:15]:
         print(f"  {len(g):4} {id_grupo(g)}  zona {g[0]['zona']}, precios {sorted({m['precio'] or 0 for m in g})[:6]}")
     return grupos
-
-_simular = simular
-def simular(db):  # TEMPORAL: pares por foto para revisar a mano
-    from collections import Counter
-    _simular(db)
-    props, hs = leer(db)
-    ids = {p["id"] for p in props}
-    usos = defaultdict(set)
-    for h in hs:
-        usos[h["huella"]].add(h["propiedad_id"])
-    print("HUELLAS", [(h, len(v)) for h, v in sorted(usos.items(), key=lambda x: -len(x[1]))[:25]])
-    print("SINHUELLA", dict(Counter(i.split(":")[0] for i in ids - {h["propiedad_id"] for h in hs})))
-    par = sorted((a, b, n) for (a, b), n in pares_por_fotos([h for h in hs if h["propiedad_id"] in ids]).items() if n >= 2)
-    print("PARES", len(par))
-    for i in range(0, min(len(par), 60000), 40):
-        print("PAR " + ";".join(f"{a},{b},{n}" for a, b, n in par[i:i + 40]))
