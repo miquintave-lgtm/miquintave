@@ -4,6 +4,7 @@
   python -m recolector --prueba 5          # prueba rápida: máximo 5 fichas por portal
   python -m recolector --resumen           # solo muestra el resumen
   python -m recolector --cierre            # recorta fotos, agrupa duplicados y muestra el resumen (sin recolectar)
+  python -m recolector --simular-duplicados  # muestra cómo quedarían los duplicados, sin cambiar nada
 Con --portal solo se recolecta ese portal (sin duplicados ni resumen): así GitHub Actions corre
 cada portal en paralelo y al final un trabajo de cierre hace lo demás.
 """
@@ -98,8 +99,13 @@ def main():
                     help="no recolecta: recorta fotos, agrupa duplicados y muestra el resumen")
     ap.add_argument("--recortar-fotos", action="store_true",
                     help="solo deja máximo FOTOS_MAX fotos por anuncio (borra el resto de R2) y muestra el resumen")
+    ap.add_argument("--simular-duplicados", action="store_true",
+                    help="muestra cuántos anuncios se verían al reagrupar duplicados (no cambia nada en la base)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    if a.simular_duplicados:
+        duplicados.simular(DB(crear=False))
+        return
     solo_portal = bool(a.portal and not (a.resumen or a.recortar_fotos or a.cierre or a.preparar))
     # Los portales corren en paralelo: si uno cambia permisos (ALTER/POLICY) mientras el otro escribe,
     # Postgres corta uno por "deadlock" (6 y 7 dic 2026). Por eso solo --preparar crea tablas y permisos.
