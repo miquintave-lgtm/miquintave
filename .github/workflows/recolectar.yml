@@ -2,7 +2,7 @@
 # Secrets necesarios (Settings > Secrets and variables > Actions):
 #   DATABASE_URL          cadena "Session pooler" de Supabase
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   Cloudflare R2 (si faltan, no se guardan fotos)
-# Rent-A-House va aparte, todo el día y despacio: rentahouse.yml (desde 23 dic 2026).
+# Rent-A-House va aparte, despacio y en su propio turno: rentahouse.yml (desde 23 dic 2026).
 name: Recolectar propiedades
 on:
   schedule:

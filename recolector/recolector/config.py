@@ -108,8 +108,11 @@ DIAS_GRACIA_FOTOS = int(os.getenv("DIAS_GRACIA_FOTOS", "15"))
 
 # Cada cuántos días volver a leer la ficha completa aunque no haya cambiado el precio.
 REFRESCAR_FICHA_DIAS = 7
-# Rent-A-House lee todo el día a 15 s por página (~5.000 al día): alcanza para repasar todo cada 2 días.
+# Rent-A-House lee a 15 s por página (máximo 700 al día,
+# ver abajo): primero las nuevas y luego las más viejas; repasar todo toma ~15 días.
 REFRESCAR_FICHA_DIAS_PORTAL = {"rentahouse": 2}
+# Rent-A-House nos cortó tras 800 fichas justas el 23 y el 24 dic 2026: se para antes, y con un solo turno al día.
+FICHAS_MAX_CORRIDA = {"rentahouse": int(os.getenv("FICHAS_RAH", "700"))}
 # Si Rent-A-House nos bloquea, no se le vuelve a pedir nada en estas horas.
 HORAS_PAUSA_TRAS_BLOQUEO = 24
 # Máximo de fotos que se guardan por anuncio (las primeras, portada incluida). Decisión de Alberto, 5 dic 2026.

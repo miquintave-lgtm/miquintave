@@ -55,7 +55,7 @@ class DB:
         r = self.filas(sql, params)
         return r[0] if r else None
 
-    # Rent-A-House lee todo el día (desde 23 dic 2026), a la vez que la corrida nocturna. Estos turnos evitan
+    # Rent-A-House corre en su propio workflow (desde 23 dic 2026) y puede coincidir con la nocturna. Estos turnos evitan
     # los "deadlock": se piden al empezar cada transacción, antes de tocar tablas.
     def turno(self, masivo=False):
         """Espera si --preparar está cambiando tablas. masivo=True: además, de a uno los cambios de muchas filas."""
